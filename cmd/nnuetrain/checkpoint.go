@@ -23,7 +23,7 @@ func (c *checkpoint) save(path string) error {
 		return err
 	}
 	if err := gob.NewEncoder(f).Encode(c); err != nil {
-		f.Close()
+		_ = f.Close()
 		return err
 	}
 	if err := f.Close(); err != nil {

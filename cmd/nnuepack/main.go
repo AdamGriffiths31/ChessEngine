@@ -1,3 +1,4 @@
+// Package main converts datagen text into packed binary training files.
 package main
 
 import (

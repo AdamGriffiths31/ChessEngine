@@ -39,6 +39,9 @@ linters-settings:
       - fmt.Println
       - fmt.Printf
       - fmt.Print
+      # Read paths have already returned the read error. Write paths that
+      # care about a short write check Close themselves.
+      - (*os.File).Close
   forbidigo:
     forbid:
       - 'fmt\.Print.*'
@@ -62,12 +65,24 @@ issues:
         - forbidigo
     # Tests use fixed-seed math/rand for reproducible playouts (G404), read and
     # write fixtures by path (G304), and name constants like enPassantFEN, which
-    # G101 mistakes for credentials.
+    # G101 mistakes for credentials. Fixture files are mode 0644 (G302, G306).
     - path: _test\.go$
       linters:
         - gosec
-      text: "G(101|304|404)"
+      text: "G(101|302|304|306|404)"
     # The SPRT runner streams the match engine's output to the terminal.
     - path: ^internal/bench/
       linters:
         - forbidigo
+    # The SPRT runner starts fastchess from the configured argv (G204).
+    - path: ^internal/bench/
+      linters:
+        - gosec
+      text: "G204"
+    # Training tools open paths the user passed (G304) and write training
+    # files as 0644 (G302, G306). Self-play and the shuffle use math/rand,
+    # not crypto (G404).
+    - path: ^(cmd/(datagen|nnuepack|nnuetrain)/|internal/nnue/)
+      linters:
+        - gosec
+      text: "G(302|304|306|404)"

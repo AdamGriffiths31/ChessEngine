@@ -134,7 +134,14 @@ func run(opts options) error {
 
 				writeMu.Lock()
 				for _, line := range lines {
-					writer.WriteString(line)
+					if _, err := writer.WriteString(line); err != nil {
+						if writeErr == nil {
+							writeErr = err
+						}
+						writeMu.Unlock()
+						reachedCap()
+						return
+					}
 				}
 				err := writer.Flush()
 				if err != nil && writeErr == nil {

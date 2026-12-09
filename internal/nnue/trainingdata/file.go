@@ -62,25 +62,26 @@ func Load(path string) (Records, int, error) {
 		return nil, 0, err
 	}
 	if n == len(magic) && header == magic {
-		return loadPacked(f, path)
+		records, err := loadPacked(f, path)
+		return records, 0, err
 	}
 	return loadText(io.MultiReader(bytes.NewReader(header[:n]), f))
 }
 
-func loadPacked(f *os.File, path string) (Records, int, error) {
+func loadPacked(f *os.File, path string) (Records, error) {
 	info, err := f.Stat()
 	if err != nil {
-		return nil, 0, err
+		return nil, err
 	}
 	size := info.Size() - int64(len(magic))
 	if size%RecordSize != 0 {
-		return nil, 0, fmt.Errorf("%s: %d bytes of records is not a multiple of %d", path, size, RecordSize)
+		return nil, fmt.Errorf("%s: %d bytes of records is not a multiple of %d", path, size, RecordSize)
 	}
 	records := make(Records, size)
 	if _, err := io.ReadFull(f, records); err != nil {
-		return nil, 0, err
+		return nil, err
 	}
-	return records, 0, nil
+	return records, nil
 }
 
 func loadText(r io.Reader) (Records, int, error) {
@@ -98,7 +99,7 @@ func ScanText(r io.Reader, fn func(*Record) error) (skipped int, err error) {
 	reader := bufio.NewReaderSize(r, 1<<20)
 	for {
 		line, err := reader.ReadString('\n')
-		if err == io.EOF {
+		if errors.Is(err, io.EOF) {
 			if line != "" {
 				skipped++
 			}

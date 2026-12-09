@@ -232,7 +232,7 @@ func run(opts options) error {
 		return err
 	}
 	if err := net.Write(f); err != nil {
-		f.Close()
+		_ = f.Close()
 		return err
 	}
 	if err := f.Close(); err != nil {
