@@ -287,19 +287,27 @@ func (m *MinimaxEngine) shouldPruneQuiet(n *nodeInfo, move board.Move, givesChec
 
 func (m *MinimaxEngine) searchChild(ctx context.Context, n *nodeInfo, move board.Move, givesCheck bool, legalMoveCount int, alpha eval.EvaluationScore) eval.EvaluationScore {
 	opponent := oppositePlayer(n.player)
+	newDepth := n.depth - 1
 
-	reduction := m.calculateLMRReduction(n.depth, legalMoveCount, n.inCheck, givesCheck, move, n.ply)
-	if reduction > 0 {
-		m.searchState.searchStats.LMRReductions++
-
-		score := -m.negamax(ctx, opponent, n.depth-1-reduction, -alpha-1, -alpha, n.ply+1, false)
-		if score <= alpha {
-			return score
-		}
-		m.searchState.searchStats.LMRReSearches++
+	if legalMoveCount == 1 {
+		return -m.negamax(ctx, opponent, newDepth, -n.beta, -alpha, n.ply+1, n.collectPV)
 	}
 
-	return -m.negamax(ctx, opponent, n.depth-1, -n.beta, -alpha, n.ply+1, n.collectPV)
+	reduction := m.calculateLMRReduction(n.depth, legalMoveCount, n.inCheck, givesCheck, move, n.ply)
+	reducedDepth := newDepth - reduction
+	if reduction > 0 {
+		m.searchState.searchStats.LMRReductions++
+	}
+
+	score := -m.negamax(ctx, opponent, reducedDepth, -alpha-1, -alpha, n.ply+1, false)
+	if score > alpha && reducedDepth < newDepth {
+		m.searchState.searchStats.LMRReSearches++
+		score = -m.negamax(ctx, opponent, newDepth, -alpha-1, -alpha, n.ply+1, false)
+	}
+	if score > alpha && score < n.beta {
+		score = -m.negamax(ctx, opponent, newDepth, -n.beta, -alpha, n.ply+1, n.collectPV)
+	}
+	return score
 }
 
 func (m *MinimaxEngine) storeNodeResult(hash uint64, depth, ply int, bestScore eval.EvaluationScore, bestMove board.Move, alphaImproved bool) {
