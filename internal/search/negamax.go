@@ -289,11 +289,6 @@ func (m *MinimaxEngine) searchChild(ctx context.Context, n *nodeInfo, move board
 	opponent := oppositePlayer(n.player)
 	newDepth := n.depth - 1
 
-	// The first legal move keeps the full window so a principal variation can
-	// be built. Every later move is searched at a zero window first. A score
-	// that lands inside (alpha, beta) is the only one re-searched at the full
-	// window. Cut nodes already have beta = alpha+1, so that re-search does
-	// not run there.
 	if legalMoveCount == 1 {
 		return -m.negamax(ctx, opponent, newDepth, -n.beta, -alpha, n.ply+1, n.collectPV)
 	}
