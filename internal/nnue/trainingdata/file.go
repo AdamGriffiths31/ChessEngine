@@ -49,20 +49,25 @@ func (w *Writer) Flush() error { return w.w.Flush() }
 
 // Load reads a packed file, or a datagen text file when the header is
 // missing. Text lines that do not parse are skipped and counted.
-func Load(path string) (Records, int, error) {
-	f, err := os.Open(path)
+func Load(path string) (records Records, skipped int, err error) {
+	f, err := os.Open(path) //nolint:gosec // path is the training file the caller asked to load
 	if err != nil {
 		return nil, 0, err
 	}
-	defer f.Close()
+	defer func() {
+		if cerr := f.Close(); cerr != nil && err == nil {
+			err = cerr
+		}
+	}()
 
 	var header [len(magic)]byte
-	n, err := io.ReadFull(f, header[:])
+	var n int
+	n, err = io.ReadFull(f, header[:])
 	if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) && !errors.Is(err, io.EOF) {
 		return nil, 0, err
 	}
 	if n == len(magic) && header == magic {
-		records, err := loadPacked(f, path)
+		records, err = loadPacked(f, path)
 		return records, 0, err
 	}
 	return loadText(io.MultiReader(bytes.NewReader(header[:n]), f))

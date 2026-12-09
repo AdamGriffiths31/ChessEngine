@@ -52,12 +52,16 @@ func FeatureIndex(piece, square, perspective int) int {
 }
 
 // Load reads a network written by Write.
-func Load(path string) (*Network, error) {
-	f, err := os.Open(path)
+func Load(path string) (net *Network, err error) {
+	f, err := os.Open(path) //nolint:gosec // path is the network file the caller asked to load
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
+	defer func() {
+		if cerr := f.Close(); cerr != nil && err == nil {
+			err = cerr
+		}
+	}()
 	return Read(f)
 }
 

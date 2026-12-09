@@ -2,6 +2,7 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -23,13 +24,18 @@ func main() {
 	}
 }
 
-func run(out string, inputs []string) error {
+func run(out string, inputs []string) (err error) {
 	start := time.Now()
-	f, err := os.Create(out)
+	f, err := os.Create(out) //nolint:gosec // out is the packed file named with -out
 	if err != nil {
 		return err
 	}
-	defer f.Close()
+	defer func() {
+		if f == nil {
+			return
+		}
+		err = errors.Join(err, f.Close())
+	}()
 	w, err := trainingdata.NewWriter(f)
 	if err != nil {
 		return err
@@ -37,17 +43,19 @@ func run(out string, inputs []string) error {
 
 	var written, skipped int
 	for _, input := range inputs {
-		n, s, err := pack(w, input)
-		if err != nil {
-			return fmt.Errorf("%s: %w", input, err)
+		n, s, perr := pack(w, input)
+		if perr != nil {
+			return fmt.Errorf("%s: %w", input, perr)
 		}
 		fmt.Printf("%s: %d positions, %d lines skipped\n", input, n, s)
 		written, skipped = written+n, skipped+s
 	}
-	if err := w.Flush(); err != nil {
+	if err = w.Flush(); err != nil {
 		return err
 	}
-	if err := f.Close(); err != nil {
+	err = f.Close()
+	f = nil
+	if err != nil {
 		return err
 	}
 	fmt.Printf("wrote %d positions to %s in %s (%d lines skipped)\n",
@@ -56,11 +64,15 @@ func run(out string, inputs []string) error {
 }
 
 func pack(w *trainingdata.Writer, path string) (written, skipped int, err error) {
-	f, err := os.Open(path)
+	f, err := os.Open(path) //nolint:gosec // path is an input text file named on the command line
 	if err != nil {
 		return 0, 0, err
 	}
-	defer f.Close()
+	defer func() {
+		if cerr := f.Close(); cerr != nil && err == nil {
+			err = cerr
+		}
+	}()
 
 	skipped, err = trainingdata.ScanText(f, func(record *trainingdata.Record) error {
 		written++

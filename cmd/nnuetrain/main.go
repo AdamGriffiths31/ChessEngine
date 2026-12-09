@@ -3,6 +3,7 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"math"
@@ -171,7 +172,7 @@ func run(opts options) error {
 	}
 	fmt.Printf("loaded %d positions in %s\n", data.len(), time.Since(start).Round(time.Second))
 
-	rng := rand.New(rand.NewPCG(1, 2))
+	rng := rand.New(rand.NewPCG(1, 2)) //nolint:gosec // fixed-seed shuffle of training rows, not a secret
 	order := shuffledIndexes(data.len(), rng)
 	validCount := int(float64(data.len()) * opts.validFrac)
 	valid, trainOrder := order[:validCount], order[validCount:]
@@ -205,7 +206,7 @@ func run(opts options) error {
 		epochStart := time.Now()
 		lr := learningRate(opts.lr, epoch, opts.epochs)
 		copy(train, trainOrder)
-		epochRNG := rand.New(rand.NewPCG(uint64(epoch), 3))
+		epochRNG := rand.New(rand.NewPCG(uint64(epoch), 3)) //nolint:gosec // per-epoch shuffle of training rows, not a secret
 		epochRNG.Shuffle(len(train), func(i, j int) { train[i], train[j] = train[j], train[i] })
 
 		var trainLoss float64
@@ -232,8 +233,7 @@ func run(opts options) error {
 		return err
 	}
 	if err := net.Write(f); err != nil {
-		_ = f.Close()
-		return err
+		return errors.Join(err, f.Close())
 	}
 	if err := f.Close(); err != nil {
 		return err

@@ -12,7 +12,7 @@ func TestLoad_SkipsCutOffLastLine(t *testing.T) {
 	content := "8/8/8/8/8/8/8/K6k w - - 0 1 | 25 | 0.5\n" +
 		"8/8/8/8/8/8/8/K6k b - - 0 1 | -40 | 1.0\n" +
 		"8/8/8/8/8/8/8/K6k w - - 0 1 | 12"
-	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 		t.Fatal(err)
 	}
 

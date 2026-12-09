@@ -7,6 +7,7 @@ package main
 import (
 	"bufio"
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -76,7 +77,7 @@ func main() {
 	}
 }
 
-func run(opts options) error {
+func run(opts options) (err error) {
 	if _, err := nnue.EvaluatorFor(opts.eval); err != nil {
 		return err
 	}
@@ -92,11 +93,16 @@ func run(opts options) error {
 		fmt.Printf("resuming: %s already holds %d positions\n", opts.out, existing)
 	}
 
-	file, err := os.OpenFile(opts.out, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+	file, err := os.OpenFile(opts.out, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
 	if err != nil {
 		return err
 	}
-	defer file.Close()
+	defer func() {
+		if file == nil {
+			return
+		}
+		err = errors.Join(err, file.Close())
+	}()
 	writer := bufio.NewWriterSize(file, 1<<20)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
@@ -118,7 +124,7 @@ func run(opts options) error {
 	start := time.Now()
 	for worker := range opts.threads {
 		wg.Go(func() {
-			rng := rand.New(rand.NewPCG(uint64(start.UnixNano()), uint64(worker)))
+			rng := rand.New(rand.NewPCG(uint64(start.UnixNano()), uint64(worker))) //nolint:gosec // self-play playouts use math/rand, not a secret
 			engine := search.NewMinimaxEngine()
 			engine.SetTranspositionTableSize(opts.hashMB)
 			evaluator, _ := nnue.EvaluatorFor(opts.eval)
@@ -173,29 +179,40 @@ func run(opts options) error {
 			report(&stats, start, existing)
 		case <-done:
 			report(&stats, start, existing)
+			if ferr := writer.Flush(); ferr != nil {
+				writeErr = errors.Join(writeErr, ferr)
+			}
+			cerr := file.Close()
+			file = nil
+			if cerr != nil {
+				writeErr = errors.Join(writeErr, cerr)
+			}
 			return writeErr
 		}
 	}
 }
 
-func trimAndCountLines(path string) (int64, error) {
-	file, err := os.OpenFile(path, os.O_RDWR, 0)
+func trimAndCountLines(path string) (lines int64, err error) {
+	file, err := os.OpenFile(path, os.O_RDWR, 0) //nolint:gosec // path is the -out file being resumed
 	if os.IsNotExist(err) {
 		return 0, nil
 	}
 	if err != nil {
 		return 0, err
 	}
-	defer file.Close()
+	defer func() {
+		err = errors.Join(err, file.Close())
+	}()
 
 	var (
-		lines       int64
 		offset      int64
 		lastNewline int64 = -1
 		buf               = make([]byte, 1<<20)
 	)
 	for {
-		n, err := file.Read(buf)
+		var n int
+		var rerr error
+		n, rerr = file.Read(buf)
 		for i, c := range buf[:n] {
 			if c == '\n' {
 				lines++
@@ -203,16 +220,16 @@ func trimAndCountLines(path string) (int64, error) {
 			}
 		}
 		offset += int64(n)
-		if err == io.EOF {
+		if errors.Is(rerr, io.EOF) {
 			break
 		}
-		if err != nil {
-			return 0, err
+		if rerr != nil {
+			return 0, rerr
 		}
 	}
 	if keep := lastNewline + 1; keep < offset {
 		fmt.Printf("trimming a cut-off last line (%d bytes) from %s\n", offset-keep, path)
-		if err := file.Truncate(keep); err != nil {
+		if err = file.Truncate(keep); err != nil {
 			return 0, err
 		}
 	}
