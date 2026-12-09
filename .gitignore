@@ -62,6 +62,10 @@ docs/*
 *.yml
 *.yaml
 !/.golangci.yml
+# GitHub Actions workflows. Other YAML stays ignored.
+!.github/workflows/
+!.github/workflows/*.yml
+!.github/workflows/*.yaml
 
 # Coverage report output
 coverage/
