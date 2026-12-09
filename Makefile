@@ -4,6 +4,8 @@
 # Variables
 GO := go
 GOFLAGS := -ldflags="-s -w"
+# Shipped binaries use the SIMD kernels. Unset GOEXPERIMENT to build the scalar ones.
+export GOEXPERIMENT := simd
 GOBUILDFLAGS := $(GOFLAGS) -trimpath
 # -timeout 30m: internal/movegen (deep perft) exceeds go test's default 10m
 # per-binary timeout under -race + coverage instrumentation on this
@@ -137,7 +139,7 @@ vet:
 .PHONY: lint
 lint: check-golangci-lint $(GOTMPDIR_DIR) $(GOCACHE_DIR)
 	@echo "Running linters..."
-	golangci-lint run ./...
+	golangci-lint run --timeout=5m ./...
 
 # Testing targets
 .PHONY: test
@@ -236,13 +238,13 @@ clean-results:
 check-deps:
 	@echo "Checking required dependencies..."
 	@command -v go >/dev/null 2>&1 || (echo "Go is not installed" && exit 1)
-	@command -v golangci-lint >/dev/null 2>&1 || echo "Warning: golangci-lint not found. Install with: GOTOOLCHAIN=go1.26.4 go install github.com/golangci/golangci-lint/cmd/golangci-lint@v1.64.8"
+	@command -v golangci-lint >/dev/null 2>&1 || echo "Warning: golangci-lint not found. Install with: GOTOOLCHAIN=go1.27.0 go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0"
 	@command -v zip >/dev/null 2>&1 || echo "Warning: zip not found (only needed for 'make dist'). On Git Bash/MSYS2: pacman -S zip"
 	@echo "Dependency check complete."
 
 .PHONY: check-golangci-lint
 check-golangci-lint:
-	@command -v golangci-lint >/dev/null 2>&1 || (echo "golangci-lint not found. Installing..." && GOTOOLCHAIN=go1.26.4 go install github.com/golangci/golangci-lint/cmd/golangci-lint@v1.64.8)
+	@command -v golangci-lint >/dev/null 2>&1 || (echo "golangci-lint not found. Installing..." && GOTOOLCHAIN=go1.27.0 go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0)
 
 # Directory creation
 $(BUILD_DIR):

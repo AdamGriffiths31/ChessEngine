@@ -1,20 +1,18 @@
-//go:build !goexperiment.simd
-
 package nnue
 
-func addColumn(acc, column *[Hidden]int16) {
+func addColumnScalar(acc, column *[Hidden]int16) {
 	for i := range acc {
 		acc[i] += column[i]
 	}
 }
 
-func subColumn(acc, column *[Hidden]int16) {
+func subColumnScalar(acc, column *[Hidden]int16) {
 	for i := range acc {
 		acc[i] -= column[i]
 	}
 }
 
-func screluDot(us, them, usWeights, themWeights *[Hidden]int16) int64 {
+func screluDotScalar(us, them, usWeights, themWeights *[Hidden]int16) int64 {
 	var total int64
 	for i := range us {
 		v := int64(min(max(us[i], 0), QA))

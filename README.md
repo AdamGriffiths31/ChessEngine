@@ -51,7 +51,7 @@ Current bullet rating: about 2487 (November 2026).
 
 - NNUE built into the binary, with 768 inputs, a 128-neuron hidden layer for each side and SCReLU activation
 - An accumulator that adds and subtracts only the pieces that changed since the last evaluation
-- SIMD kernels for the hidden layer and output, compiled when `GOEXPERIMENT=simd` is set
+- SIMD kernels for the hidden layer and output, compiled when `GOEXPERIMENT=simd` is set. On amd64 they run only when the CPU has AVX2; otherwise the scalar kernels are used
 - The hand-written evaluation as a fallback, selected with the UCI option `EvalFile=hce`
 - Training pipeline: self-play data generation (`cmd/datagen`), packing into binary records (`cmd/nnuepack`) and a
   CPU trainer (`cmd/nnuetrain`)
@@ -205,7 +205,7 @@ compares two saves with [benchstat](https://pkg.go.dev/golang.org/x/perf/cmd/ben
 
 ### Run tests
 
-Pull requests and pushes to `main` run `go build ./...`, `go vet ./...`, `gofmt -s -l .`, golangci-lint with `.golangci.yml`, and `go test -race ./...`.
+Pull requests and pushes to `main` run `go build`, `go vet`, and `go test -race` twice, once with `GOEXPERIMENT=simd` and once without, plus `gofmt -s -l .` and golangci-lint (also both ways) with `.golangci.yml`. The module toolchain is Go 1.27. `make` exports `GOEXPERIMENT=simd`, so its binaries and benchmarks use the SIMD kernels. A plain `go build` without the variable still compiles and uses the scalar kernels.
 
 ```bash
 # Run all tests. Run them again without GOEXPERIMENT=simd to cover the scalar kernels.
