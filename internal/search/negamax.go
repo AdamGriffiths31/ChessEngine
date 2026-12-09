@@ -86,7 +86,7 @@ func (m *MinimaxEngine) negamax(ctx context.Context, player movegen.Player, dept
 		if m.enterQuiescenceNode(ctx) {
 			return alpha
 		}
-		return m.quiescenceBody(ctx, player, alpha, beta, ply, hash, inCheck)
+		return m.quiescenceBody(ctx, player, alpha, beta, ply, hash, inCheck, ttMove)
 	}
 
 	var stmEval eval.EvaluationScore

@@ -11,14 +11,14 @@
     "depth": 5,
     "bestmove": "e2a6",
     "score": -11,
-    "nodes": 15720
+    "nodes": 15802
   },
   {
     "fen": "r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq - 0 1",
     "depth": 5,
     "bestmove": "c4c5",
     "score": -462,
-    "nodes": 7313
+    "nodes": 7048
   },
   {
     "fen": "4k3/8/8/8/8/8/8/R3K2R w K - 0 1",
@@ -32,7 +32,7 @@
     "depth": 5,
     "bestmove": "c3d5",
     "score": 53,
-    "nodes": 7685
+    "nodes": 7041
   },
   {
     "fen": "4k3/8/8/3Pp3/8/8/8/4K3 w - e6 0 1",
@@ -74,35 +74,35 @@
     "depth": 5,
     "bestmove": "d1e2",
     "score": 8,
-    "nodes": 13761
+    "nodes": 13759
   },
   {
     "fen": "r1bqkbnr/1ppp1ppp/p1n5/4p3/B3P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 4",
     "depth": 5,
     "bestmove": "a4c6",
-    "score": 44,
-    "nodes": 10938
+    "score": 27,
+    "nodes": 10271
   },
   {
     "fen": "rnbqkb1r/pp2pppp/3p1n2/2p5/4P3/2N2N2/PPPP1PPP/R1BQKB1R w KQkq - 0 4",
     "depth": 5,
     "bestmove": "d2d4",
     "score": 84,
-    "nodes": 7277
+    "nodes": 7474
   },
   {
     "fen": "1k1r4/pp1b1R2/3q2pp/4p3/2B5/4Q3/PPP2B2/2K5 b - - 0 1",
     "depth": 5,
     "bestmove": "d6d1",
     "score": 29995,
-    "nodes": 5988
+    "nodes": 6024
   },
   {
     "fen": "r1bq1rk1/ppp2ppp/2np1n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQ1RK1 w - - 0 8",
     "depth": 5,
     "bestmove": "c3a4",
     "score": 6,
-    "nodes": 11760
+    "nodes": 11333
   },
   {
     "fen": "8/8/8/8/8/2k5/8/R3K3 w - - 0 1",
@@ -116,7 +116,7 @@
     "depth": 5,
     "bestmove": "e2f1",
     "score": 21,
-    "nodes": 4286
+    "nodes": 4287
   },
   {
     "fen": "8/8/8/3k4/8/3K4/3P4/3B4 w - - 0 1",
