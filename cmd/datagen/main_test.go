@@ -9,7 +9,7 @@ import (
 func TestTrimAndCountLines_TrimsCutOffTail(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "data.txt")
 	whole := "8/8/8/8/8/8/8/K6k w - - 0 1 | 0 | 0.5\n8/8/8/8/8/8/8/K6k b - - 0 1 | 0 | 0.5\n"
-	if err := os.WriteFile(path, []byte(whole+"8/8/8/8/8/8/8/K6k w - - 0 1 | 1"), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte(whole+"8/8/8/8/8/8/8/K6k w - - 0 1 | 1"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 

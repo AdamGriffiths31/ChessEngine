@@ -91,7 +91,7 @@ func TestLoad_PackedAndTextFilesGiveTheSameRecords(t *testing.T) {
 	dir := t.TempDir()
 	text := strings.Join(testLines, "\n") + "\nnot a position\n" + "8/8/8/8/8/8/8/K6k w - - 0 1 | 12"
 	textPath := filepath.Join(dir, "data.txt")
-	if err := os.WriteFile(textPath, []byte(text), 0o644); err != nil {
+	if err := os.WriteFile(textPath, []byte(text), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -111,7 +111,7 @@ func TestLoad_PackedAndTextFilesGiveTheSameRecords(t *testing.T) {
 		t.Errorf("ScanText skipped %d lines, want the bad line and the cut-off last line", skipped)
 	}
 	packedPath := filepath.Join(dir, "data.bin")
-	if err := os.WriteFile(packedPath, packed.Bytes(), 0o644); err != nil {
+	if err := os.WriteFile(packedPath, packed.Bytes(), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -134,7 +134,7 @@ func TestLoad_PackedAndTextFilesGiveTheSameRecords(t *testing.T) {
 func TestLoad_RejectsATruncatedPackedFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "data.bin")
 	content := append(magic[:], make([]byte, RecordSize+5)...)
-	if err := os.WriteFile(path, content, 0o644); err != nil {
+	if err := os.WriteFile(path, content, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := Load(path); err == nil {

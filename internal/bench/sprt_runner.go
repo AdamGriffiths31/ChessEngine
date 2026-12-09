@@ -31,7 +31,7 @@ func RunSPRT(ctx context.Context, cfg SPRTConfig) (*SPRTResult, error) {
 
 	start := time.Now()
 	args := BuildSPRTArgs(cfg)
-	cmd := exec.CommandContext(ctx, cfg.Fastchess, args...)
+	cmd := exec.CommandContext(ctx, cfg.Fastchess, args...) //nolint:gosec // fastchess and its args are the operator's configured match
 
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {

@@ -87,7 +87,7 @@ func TestEvaluate_IncrementalUpdatesMatchAFreshEvaluator(t *testing.T) {
 	for seed, fen := range fens {
 		rng := rand.New(rand.NewPCG(uint64(seed), 7))
 		b := testutil.MustFromFEN(t, fen)
-		for ply := 0; ply < 80; ply++ {
+		for ply := range 80 {
 			player := movegen.White
 			if b.GetSideToMove() == "b" {
 				player = movegen.Black
@@ -97,7 +97,7 @@ func TestEvaluate_IncrementalUpdatesMatchAFreshEvaluator(t *testing.T) {
 				movegen.ReleaseMoveList(legal)
 				break
 			}
-			for i := 0; i < legal.Count; i++ {
+			for i := range legal.Count {
 				undo, err := b.MakeMoveWithUndo(legal.Moves[i])
 				if err != nil {
 					t.Fatal(err)

@@ -1,5 +1,7 @@
 # ChessEngine
 
+[![CI](https://github.com/AdamGriffiths31/ChessEngine/actions/workflows/ci.yml/badge.svg)](https://github.com/AdamGriffiths31/ChessEngine/actions/workflows/ci.yml)
+
 A chess engine written in Go. It speaks the UCI protocol, so it runs in chess GUIs, and it plays on Lichess as a bot.
 
 ## Live on Lichess
@@ -206,6 +208,8 @@ compares two saves with [benchstat](https://pkg.go.dev/golang.org/x/perf/cmd/ben
 - Node statistics, including NPS, effective branching factor, and transposition table hit rate
 
 ### Run tests
+
+Pull requests and pushes to `main` run `go build ./...`, `go vet ./...`, `gofmt -s -l .`, golangci-lint with `.golangci.yml`, and `go test -race ./...`.
 
 ```bash
 # Run all tests. Run them again without GOEXPERIMENT=simd to cover the scalar kernels.

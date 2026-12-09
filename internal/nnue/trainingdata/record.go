@@ -93,7 +93,7 @@ func (r *Record) setPlacement(placement string) error {
 	var occupancy board.Bitboard
 	var squares [64]byte
 	rank, file := 7, 0
-	for i := 0; i < len(placement); i++ {
+	for i := range len(placement) {
 		c := placement[i]
 		switch {
 		case c == '/':

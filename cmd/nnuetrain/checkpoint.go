@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/gob"
+	"errors"
 	"fmt"
 	"os"
 )
@@ -18,13 +19,12 @@ type checkpoint struct {
 
 func (c *checkpoint) save(path string) error {
 	tmp := path + ".tmp"
-	f, err := os.Create(tmp)
+	f, err := os.Create(tmp) //nolint:gosec // tmp is the checkpoint path plus a .tmp suffix
 	if err != nil {
 		return err
 	}
 	if err := gob.NewEncoder(f).Encode(c); err != nil {
-		f.Close()
-		return err
+		return errors.Join(err, f.Close())
 	}
 	if err := f.Close(); err != nil {
 		return err
@@ -32,14 +32,18 @@ func (c *checkpoint) save(path string) error {
 	return os.Rename(tmp, path)
 }
 
-func loadCheckpoint(path string) (*checkpoint, error) {
-	f, err := os.Open(path)
+func loadCheckpoint(path string) (cp *checkpoint, err error) {
+	f, err := os.Open(path) //nolint:gosec // path is the checkpoint file the user named
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
+	defer func() {
+		if cerr := f.Close(); cerr != nil && err == nil {
+			err = cerr
+		}
+	}()
 	var c checkpoint
-	if err := gob.NewDecoder(f).Decode(&c); err != nil {
+	if err = gob.NewDecoder(f).Decode(&c); err != nil {
 		return nil, fmt.Errorf("reading checkpoint %s: %w", path, err)
 	}
 	return &c, nil
