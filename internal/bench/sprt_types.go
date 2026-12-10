@@ -79,5 +79,4 @@ type SPRTResult struct {
 	Config      SPRTConfig
 	Timestamp   string
 	Duration    time.Duration
-	RawLog      string
 }

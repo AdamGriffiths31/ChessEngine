@@ -103,7 +103,6 @@ func RunSPRT(ctx context.Context, cfg SPRTConfig) (*SPRTResult, error) {
 		Config:      cfg,
 		Timestamp:   start.Format("20060102_150405"),
 		Duration:    duration,
-		RawLog:      rawLog.String(),
 	}
 
 	if ctx.Err() != nil {

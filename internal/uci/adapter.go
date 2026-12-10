@@ -190,9 +190,6 @@ func (ue *Engine) HandleCommand(input string) string {
 		return ue.handleIsReady()
 	case "position":
 		return ue.handlePosition(cmd.Args)
-	case "go":
-		ue.handleGo(context.Background(), cmd.Args)
-		return ""
 	case "stop":
 		return ue.handleStop()
 	case "setoption":
@@ -318,13 +315,13 @@ func (ue *Engine) handleGo(ctx context.Context, args []string) {
 	}
 	searchDuration := time.Since(searchStart)
 
-	bestMoveUCI := ue.converter.ToUCI(result.BestMove)
+	bestMoveUCI := result.BestMove.UCI()
 
 	pvString := ""
 	if len(result.Stats.PrincipalVariation) > 0 {
 		pvMoves := make([]string, len(result.Stats.PrincipalVariation))
 		for i, move := range result.Stats.PrincipalVariation {
-			pvMoves[i] = ue.converter.ToUCI(move)
+			pvMoves[i] = move.UCI()
 		}
 		pvString = strings.Join(pvMoves, " ")
 	}
