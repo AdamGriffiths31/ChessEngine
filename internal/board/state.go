@@ -53,27 +53,6 @@ func (b *Board) HasEnPassantCapturer() bool {
 	return (file > 0 && b.GetPiece(rank, file-1) == pawn) || (file < 7 && b.GetPiece(rank, file+1) == pawn)
 }
 
-// SetCastlingRights sets the castling rights string
-func (b *Board) SetCastlingRights(rights string) {
-	b.castlingRights = ParseCastlingRights(rights)
-}
-
-// SetEnPassantTarget sets the en passant target square
-func (b *Board) SetEnPassantTarget(target Square, hasEnPassant bool) {
-	b.enPassantSquare = target
-	b.hasEnPassant = hasEnPassant
-}
-
-// SetHalfMoveClock sets the half-move clock for the 50-move rule
-func (b *Board) SetHalfMoveClock(clock int) {
-	b.halfMoveClock = clock
-}
-
-// SetFullMoveNumber sets the full move number
-func (b *Board) SetFullMoveNumber(num int) {
-	b.fullMoveNumber = num
-}
-
 // SetSideToMove sets which side is to move
 func (b *Board) SetSideToMove(side string) {
 	b.blackToMove = side == "b"

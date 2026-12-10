@@ -1,12 +1,7 @@
-// Package board provides chess board representation and move generation using bitboards.
+// Package board provides chess board representation using bitboards.
 package board
 
-import (
-	"fmt"
-	"math/bits"
-	"strconv"
-	"strings"
-)
+import "math/bits"
 
 // Bitboard represents a chess board using a 64-bit integer
 // Each bit corresponds to a square on the 8x8 chess board
@@ -91,12 +86,6 @@ const (
 	H8 = 63
 )
 
-// Center square masks
-var (
-	CenterFiles = FileMask(3) | FileMask(4)
-	CenterRanks = RankMask(3) | RankMask(4)
-)
-
 // SetBit sets the bit at the given square
 func (b Bitboard) SetBit(square int) Bitboard {
 	return b | (1 << square)
@@ -162,22 +151,9 @@ func SquareToFileRank(square int) (file, rank int) {
 // File and rank masks for quick operations
 var (
 	FileA = Bitboard(0x0101010101010101)
-	FileB = Bitboard(0x0202020202020202)
-	FileC = Bitboard(0x0404040404040404)
-	FileD = Bitboard(0x0808080808080808)
-	FileE = Bitboard(0x1010101010101010)
-	FileF = Bitboard(0x2020202020202020)
-	FileG = Bitboard(0x4040404040404040)
 	FileH = Bitboard(0x8080808080808080)
 
 	Rank1 = Bitboard(0x00000000000000FF)
-	Rank2 = Bitboard(0x000000000000FF00)
-	Rank3 = Bitboard(0x0000000000FF0000)
-	Rank4 = Bitboard(0x00000000FF000000)
-	Rank5 = Bitboard(0x000000FF00000000)
-	Rank6 = Bitboard(0x0000FF0000000000)
-	Rank7 = Bitboard(0x00FF000000000000)
-	Rank8 = Bitboard(0xFF00000000000000)
 )
 
 // FileMask returns the file mask for a given file (0-7)
@@ -188,36 +164,6 @@ func FileMask(file int) Bitboard {
 // RankMask returns the rank mask for a given rank (0-7)
 func RankMask(rank int) Bitboard {
 	return Rank1 << (rank * 8)
-}
-
-func (b Bitboard) String() string {
-	var result strings.Builder
-	result.WriteString("  a b c d e f g h\n")
-
-	for rank := 7; rank >= 0; rank-- {
-		result.WriteString(strconv.Itoa(rank + 1))
-		result.WriteString(" ")
-		for file := range 8 {
-			square := FileRankToSquare(file, rank)
-			if b.HasBit(square) {
-				result.WriteString("1 ")
-			} else {
-				result.WriteString(". ")
-			}
-		}
-		result.WriteString("\n")
-	}
-	return result.String()
-}
-
-// Debug returns a debug representation showing hex value and bit count
-func (b Bitboard) Debug() string {
-	return fmt.Sprintf("Bitboard(0x%016X) - %d bits set", uint64(b), b.PopCount())
-}
-
-// Hex returns the hexadecimal representation of the bitboard
-func (b Bitboard) Hex() string {
-	return fmt.Sprintf("0x%016X", uint64(b))
 }
 
 // BitList returns a slice of square indices where bits are set

@@ -1,10 +1,6 @@
 package board
 
-import (
-	"log/slog"
-
-	"github.com/AdamGriffiths31/ChessEngine/internal/eval/values"
-)
+import "github.com/AdamGriffiths31/ChessEngine/internal/eval/values"
 
 // Piece represents a chess piece using standard FEN notation
 type Piece byte
@@ -123,7 +119,7 @@ func init() {
 	}
 }
 
-// NewBoard creates a new chess board with the standard starting position
+// NewBoard creates an empty chess board
 func NewBoard() *Board {
 	board := &Board{
 		castlingRights: allCastlingRights,
@@ -490,79 +486,4 @@ func (b *Board) placePiece(square int, oldPiece, piece Piece) {
 func (b *Board) restorePiece(s Square, piece Piece) {
 	square := s.Index()
 	b.placePiece(square, b.Mailbox[square], piece)
-}
-
-func (b *Board) getPieceCountFromBitboard(piece Piece) int {
-	index := PieceToBitboardIndex(piece)
-	if index == -1 {
-		return 0
-	}
-	return b.PieceBitboards[index].PopCount()
-}
-
-// DebugPieceCounts logs comprehensive piece count information, flagging any
-// mismatch between the scanned board and the tracked bitboard counts.
-func (b *Board) DebugPieceCounts(label string) {
-	actualCounts := make(map[Piece]int)
-	for rank := range 8 {
-		for file := range 8 {
-			piece := b.GetPiece(rank, file)
-			if piece != Empty {
-				actualCounts[piece]++
-			}
-		}
-	}
-
-	pieces := []Piece{WhitePawn, WhiteRook, WhiteKnight, WhiteBishop, WhiteQueen, WhiteKing,
-		BlackPawn, BlackRook, BlackKnight, BlackBishop, BlackQueen, BlackKing}
-
-	for _, piece := range pieces {
-		actual := actualCounts[piece]
-		tracked := b.getPieceCountFromBitboard(piece)
-		name := getPieceName(piece)
-
-		if actual != tracked {
-			slog.Warn("piece count mismatch", "label", label, "piece", name, "actual", actual, "tracked", tracked)
-		} else {
-			slog.Debug("piece count", "label", label, "piece", name, "count", actual)
-		}
-	}
-
-	whiteActual := actualCounts[WhitePawn] + actualCounts[WhiteRook] + actualCounts[WhiteKnight] +
-		actualCounts[WhiteBishop] + actualCounts[WhiteQueen] + actualCounts[WhiteKing]
-	blackActual := actualCounts[BlackPawn] + actualCounts[BlackRook] + actualCounts[BlackKnight] +
-		actualCounts[BlackBishop] + actualCounts[BlackQueen] + actualCounts[BlackKing]
-
-	slog.Debug("piece count totals", "label", label, "white", whiteActual, "black", blackActual)
-}
-
-func getPieceName(piece Piece) string {
-	switch piece {
-	case WhitePawn:
-		return "White Pawn"
-	case WhiteRook:
-		return "White Rook"
-	case WhiteKnight:
-		return "White Knight"
-	case WhiteBishop:
-		return "White Bishop"
-	case WhiteQueen:
-		return "White Queen"
-	case WhiteKing:
-		return "White King"
-	case BlackPawn:
-		return "Black Pawn"
-	case BlackRook:
-		return "Black Rook"
-	case BlackKnight:
-		return "Black Knight"
-	case BlackBishop:
-		return "Black Bishop"
-	case BlackQueen:
-		return "Black Queen"
-	case BlackKing:
-		return "Black King"
-	default:
-		return "Unknown"
-	}
 }

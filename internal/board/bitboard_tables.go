@@ -2,9 +2,6 @@ package board
 
 // Precomputed attack tables for chess pieces
 var (
-	FileMasks [8]Bitboard
-	RankMasks [8]Bitboard
-
 	KnightAttacks [64]Bitboard
 	KingAttacks   [64]Bitboard
 
@@ -16,22 +13,11 @@ var (
 )
 
 func init() {
-	initializeFilesAndRanks()
 	initializeKnightAttacks()
 	initializeKingAttacks()
 	initializePawnAttacks()
 	initializeBetweenTable()
 	initializeLineTable()
-}
-
-func initializeFilesAndRanks() {
-	for file := range 8 {
-		FileMasks[file] = FileMask(file)
-	}
-
-	for rank := range 8 {
-		RankMasks[rank] = RankMask(rank)
-	}
 }
 
 func initializeKnightAttacks() {

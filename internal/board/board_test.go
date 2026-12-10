@@ -108,7 +108,7 @@ func TestSetPieceUpdatesAllRepresentations(t *testing.T) {
 		t.Error("Bitboard representation should have white queen on e4")
 	}
 
-	if board.getPieceCountFromBitboard(WhiteQueen) != 1 {
+	if board.GetPieceBitboard(WhiteQueen).PopCount() != 1 {
 		t.Error("Should have exactly one white queen")
 	}
 

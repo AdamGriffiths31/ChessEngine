@@ -2,24 +2,17 @@ package board
 
 import (
 	"errors"
-	"fmt"
 	"strconv"
 	"strings"
 )
 
 // FromFEN creates a new board from FEN (Forsyth-Edwards Notation) string
-//
-//nolint:gocyclo
 func FromFEN(fen string) (*Board, error) {
 	if fen == "" {
 		return nil, errors.New("invalid FEN: missing board position")
 	}
 
 	parts := strings.Split(fen, " ")
-	if len(parts) < 1 {
-		return nil, errors.New("invalid FEN: missing board position")
-	}
-
 	boardPart := parts[0]
 	ranks := strings.Split(boardPart, "/")
 
@@ -38,11 +31,7 @@ func FromFEN(fen string) (*Board, error) {
 			}
 
 			if char >= '1' && char <= '8' {
-				emptySquares, err := strconv.Atoi(string(char))
-				if err != nil {
-					return nil, fmt.Errorf("invalid FEN: failed to parse empty squares count: %w", err)
-				}
-				for range emptySquares {
+				for range char - '0' {
 					if file >= 8 {
 						return nil, errors.New("invalid FEN: too many files in rank")
 					}
