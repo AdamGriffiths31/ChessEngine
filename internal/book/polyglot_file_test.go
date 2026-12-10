@@ -38,9 +38,11 @@ func writeRawBook(t *testing.T, name string, entries []PolyglotEntry, trailing [
 	t.Helper()
 	var buf bytes.Buffer
 	for _, e := range entries {
-		if err := binary.Write(&buf, binary.BigEndian, e); err != nil {
-			t.Fatal(err)
-		}
+		var record [PolyglotEntrySize]byte
+		binary.BigEndian.PutUint64(record[0:], e.Hash)
+		binary.BigEndian.PutUint16(record[8:], e.Move)
+		binary.BigEndian.PutUint16(record[10:], e.Weight)
+		buf.Write(record[:])
 	}
 	buf.Write(trailing)
 
@@ -79,8 +81,8 @@ func TestPolyglotBook_LoadFromFile(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			pb := loadBook(t, tt.path)
-			if !pb.IsLoaded() {
-				t.Error("IsLoaded() = false after a successful load")
+			if _, err := pb.LookupMove(0, startBoard(t)); errors.Is(err, ErrBookNotLoaded) {
+				t.Error("LookupMove returned ErrBookNotLoaded after a successful load")
 			}
 			if got := len(pb.entries); got != tt.wantEntries {
 				t.Errorf("entries = %d, want %d", got, tt.wantEntries)
@@ -121,8 +123,8 @@ func TestPolyglotBook_LoadFromFileRejectsBadFiles(t *testing.T) {
 			if tt.wantErr != nil && !errors.Is(err, tt.wantErr) {
 				t.Errorf("error = %v, want %v", err, tt.wantErr)
 			}
-			if pb.IsLoaded() {
-				t.Error("IsLoaded() = true after a failed load")
+			if _, lookupErr := pb.LookupMove(1, startBoard(t)); !errors.Is(lookupErr, ErrBookNotLoaded) {
+				t.Errorf("LookupMove error = %v, want ErrBookNotLoaded", lookupErr)
 			}
 		})
 	}

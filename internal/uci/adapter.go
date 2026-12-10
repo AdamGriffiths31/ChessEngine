@@ -367,16 +367,9 @@ func (ue *Engine) handleGo(ctx context.Context, args []string) {
 }
 
 func (ue *Engine) buildSearchConfig(params SearchParams) search.Config {
-	var bookFiles []string
-	if ue.bookFile != "" {
-		bookFiles = []string{ue.bookFile}
-	}
-
 	config := search.Config{
 		MaxDepth:          DefaultMaxDepth,
 		MaxTime:           DefaultMoveTime,
-		UseOpeningBook:    len(bookFiles) > 0,
-		BookFiles:         bookFiles,
 		RepetitionHistory: ue.engine.HashHistory(),
 	}
 
@@ -421,7 +414,7 @@ func (ue *Engine) moveOverhead() time.Duration {
 }
 
 func (ue *Engine) runSearch(ctx context.Context, config search.Config, player movegen.Player) (search.Result, bookOutcome) {
-	bookMove, outcome := ue.probeBook(config)
+	bookMove, outcome := ue.probeBook()
 	ue.prevMoveFromBook = outcome.Used
 	if outcome.Used {
 		return search.Result{
@@ -476,12 +469,12 @@ func (ue *Engine) fallbackResult(player movegen.Player) search.Result {
 	}
 }
 
-func (ue *Engine) probeBook(config search.Config) (board.Move, bookOutcome) {
-	if !config.UseOpeningBook || len(config.BookFiles) == 0 {
+func (ue *Engine) probeBook() (board.Move, bookOutcome) {
+	if ue.bookFile == "" {
 		return board.Move{}, bookOutcome{Reason: BookNotConfigured}
 	}
 	if ue.prober == nil {
-		ue.prober = book.NewProber(config.BookFiles)
+		ue.prober = book.NewProber(ue.bookFile)
 	}
 	move, ok := ue.prober.Probe(ue.engine.GetState().Board)
 	if !ok {

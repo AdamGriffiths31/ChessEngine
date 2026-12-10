@@ -175,7 +175,7 @@ func TestSearchStatsMarshalJSONFieldOrder(t *testing.T) {
 }
 
 func TestFindBestMove_StatsAreNotCumulativeAcrossCalls(t *testing.T) {
-	cfg := Config{MaxDepth: 5, UseOpeningBook: false}
+	cfg := Config{MaxDepth: 5}
 	search := func(engine *MinimaxEngine, fen string) Result {
 		b := testutil.MustFromFEN(t, fen)
 		return engine.FindBestMove(context.Background(), b, playerFromSide(b.GetSideToMove()), cfg)

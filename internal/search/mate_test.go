@@ -141,8 +141,7 @@ func TestFindBestMove_MateInN(t *testing.T) {
 			defer cancel()
 
 			result := engine.FindBestMove(ctx, b, player, Config{
-				MaxDepth:       mateSearchDepth,
-				UseOpeningBook: false,
+				MaxDepth: mateSearchDepth,
 			})
 
 			if result.Score != tc.wantScore {

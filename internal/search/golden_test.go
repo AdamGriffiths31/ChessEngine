@@ -19,9 +19,8 @@ const goldenFilePath = "testdata/search_golden.json"
 const goldenDepth = 5
 
 var goldenSearchConfig = Config{
-	MaxDepth:       goldenDepth,
-	MaxTime:        0,
-	UseOpeningBook: false,
+	MaxDepth: goldenDepth,
+	MaxTime:  0,
 }
 
 type goldenRecord struct {

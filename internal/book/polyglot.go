@@ -32,7 +32,7 @@ var promotionPieces = [PromotionQueen + 1][2]board.Piece{
 	4: {board.WhiteQueen, board.BlackQueen},
 }
 
-// PolyglotBook implements the OpeningBook interface for Polyglot binary format
+// PolyglotBook reads a Polyglot binary opening book
 type PolyglotBook struct {
 	entries  []PolyglotEntry
 	isLoaded bool
@@ -61,7 +61,6 @@ func (pb *PolyglotBook) LoadFromFile(filename string) error {
 			Hash:   binary.BigEndian.Uint64(record),
 			Move:   binary.BigEndian.Uint16(record[8:]),
 			Weight: binary.BigEndian.Uint16(record[10:]),
-			Learn:  binary.BigEndian.Uint32(record[12:]),
 		}
 	}
 
@@ -104,11 +103,6 @@ func (pb *PolyglotBook) LookupMove(hash uint64, b *board.Board) ([]Move, error) 
 	}
 
 	return bookMoves, nil
-}
-
-// IsLoaded returns true if a book is currently loaded
-func (pb *PolyglotBook) IsLoaded() bool {
-	return pb.isLoaded
 }
 
 func (pb *PolyglotBook) decodeMove(encoded uint16, b *board.Board) (board.Move, error) {

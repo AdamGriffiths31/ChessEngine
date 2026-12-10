@@ -26,9 +26,6 @@ type Config struct {
 	// means none.
 	MaxNodes int64
 
-	UseOpeningBook bool
-	BookFiles      []string
-
 	// RepetitionHistory is the sequence of position hashes (board.Board.GetHash
 	// scheme) for the real game so far, oldest first, ending with the hash of
 	// the position being searched (b.GetHash()). Optional: when empty, the

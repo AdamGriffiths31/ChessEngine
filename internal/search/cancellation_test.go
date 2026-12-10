@@ -17,7 +17,7 @@ func TestCancellationResponsiveness(t *testing.T) {
 	b := testutil.MustFromFEN(t, "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1")
 	player := playerFromSide(b.GetSideToMove())
 
-	cfg := Config{MaxDepth: 99, MaxTime: 0, UseOpeningBook: false}
+	cfg := Config{MaxDepth: 99, MaxTime: 0}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
 	defer cancel()
