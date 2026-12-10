@@ -40,7 +40,7 @@ func TestMateScoreMatchesPVLength(t *testing.T) {
 			if _, err := walk.MakeMoveWithUndo(mv); err != nil {
 				t.Fatalf("%s: PV move %v unplayable: %v", fen, mv, err)
 			}
-			p = opposite(p)
+			p = oppositePlayer(p)
 			plies++
 		}
 		ml := gen.GenerateAllMoves(walk, p)

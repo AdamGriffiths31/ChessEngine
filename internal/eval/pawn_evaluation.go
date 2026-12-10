@@ -21,8 +21,7 @@ const (
 	pawnHashMultiplier = 0x9E3779B97F4A7C15
 )
 
-// PassedPawnBonus provides exponential bonuses for passed pawns by rank
-// Index represents rank (0-7), values increase exponentially toward promotion
+// PassedPawnBonus is the passed-pawn bonus indexed by relative rank.
 var PassedPawnBonus = [8]int{0, 10, 15, 25, 40, 60, 90, 0}
 
 func (e *StandardEvaluator) evaluatePawnStructure(b *board.Board) int {

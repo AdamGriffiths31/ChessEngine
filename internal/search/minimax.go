@@ -75,19 +75,12 @@ func (m *MinimaxEngine) tryMove(move board.Move, player movegen.Player) (undo bo
 	return undo, true
 }
 
-// FindBestMove searches for the best move using minimax. Opening book
-// probing is the caller's responsibility (see internal/book.Prober);
-// this always performs a full search.
+// FindBestMove searches for the best move.
 //
 // searchStats is reset unconditionally every call - callers reuse one engine
 // across a whole game's moves, and stats must describe exactly one search.
 // The transposition and history tables intentionally persist across calls;
 // ClearSearchState resets them for a genuinely new game.
-//
-// Repetition history resets per call too unless the caller supplies
-// config.RepetitionHistory with the real game's hashes; without it the
-// search cannot recognize repetitions that happened before this call
-// (see that field's doc comment).
 func (m *MinimaxEngine) FindBestMove(ctx context.Context, b *board.Board, player movegen.Player, config Config) Result {
 	if config.MaxTime > 0 {
 		var cancel context.CancelFunc

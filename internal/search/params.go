@@ -83,14 +83,14 @@ type Params struct {
 	RFPMargin   eval.EvaluationScore // Per-ply margin: eval - depth*RFPMargin >= beta
 
 	RazoringEnabled  bool
-	RazoringMargins  [5]eval.EvaluationScore // Margins for depths 1-4 (index 0 unused)
+	RazoringMargins  [2]eval.EvaluationScore // Indexed by depth (index 0 unused)
 	RazoringMaxDepth int
 
 	// Internal futility pruning: at shallow depth, skip quiet moves when the
 	// static eval plus a depth-scaled margin still cannot reach alpha.
 	// Giving-check moves are exempt.
 	FutilityMaxDepth int
-	FutilityMargins  [6]eval.EvaluationScore // Indexed by depth (index 0 unused)
+	FutilityMargins  [5]eval.EvaluationScore // Indexed by depth (index 0 unused)
 
 	// Late Move Pruning (LMP): in quiet nodes, once enough quiet moves have
 	// been searched without improving alpha, skip remaining quiets outright.
@@ -112,11 +112,11 @@ func getParams() Params {
 		RFPMargin:   90,
 
 		RazoringEnabled:  true,
-		RazoringMargins:  [5]eval.EvaluationScore{0, 125, 175, 225, 275},
+		RazoringMargins:  [2]eval.EvaluationScore{0, 125},
 		RazoringMaxDepth: 1,
 
 		FutilityMaxDepth: 4,
-		FutilityMargins:  [6]eval.EvaluationScore{0, 150, 250, 350, 450},
+		FutilityMargins:  [5]eval.EvaluationScore{0, 150, 250, 350, 450},
 
 		LMPMaxDepth: 5,
 

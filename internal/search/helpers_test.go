@@ -19,13 +19,6 @@ func playerFromSide(side string) movegen.Player {
 	return movegen.Black
 }
 
-func opposite(p movegen.Player) movegen.Player {
-	if p == movegen.White {
-		return movegen.Black
-	}
-	return movegen.White
-}
-
 func moveString(move board.Move) string {
 	s := move.From.String() + move.To.String()
 	if move.Promotion != board.Empty {
