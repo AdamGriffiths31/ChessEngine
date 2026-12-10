@@ -5,15 +5,6 @@ import (
 )
 
 // GetHashDelta implements the board.HashUpdater interface to calculate incremental hash updates.
-// Computes the Zobrist hash delta for a move by XORing keys for changed board state:
-//   - Side to move (always flips)
-//   - Moving piece (from square removed, to square added or promoted piece added)
-//   - Captured piece (removed from capture square, en passant handled specially)
-//   - Castling rook (for castling moves, rook moves from corner to beside king)
-//   - Castling rights (if changed by move)
-//   - En passant target (if changed, only included if adjacent capturing pawn exists)
-//
-// This delta can be XORed with the old hash to get the new hash, avoiding full board rehashing.
 func (m *MinimaxEngine) GetHashDelta(b *board.Board, move board.Move, oldState board.State) uint64 {
 	var hashDelta uint64
 

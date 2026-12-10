@@ -22,7 +22,7 @@ type PawnHashEntry struct {
 	score int
 }
 
-// StandardEvaluator evaluates positions based on material balance and piece-square tables.
+// StandardEvaluator scores material, piece-square tables, pawns, piece activity, and kings.
 type StandardEvaluator struct {
 	pawnHashTable [pawnHashSize]PawnHashEntry
 }

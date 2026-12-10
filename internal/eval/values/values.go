@@ -105,8 +105,7 @@ func positionalBonus(piece Piece, rank, file int, endgame bool) int {
 	}
 }
 
-// KnightTable contains positional bonuses/penalties for knights
-// Oriented a1-first: index 0 = a1, index 63 = h8 (White's perspective)
+// KnightTable is oriented a1-first: index 0 = a1, index 63 = h8 (White's perspective).
 var KnightTable = [64]int{
 	-50, -40, -30, -30, -30, -30, -40, -50,
 	-40, -20, 0, 5, 5, 0, -20, -40,
@@ -118,7 +117,7 @@ var KnightTable = [64]int{
 	-50, -40, -30, -30, -30, -30, -40, -50,
 }
 
-// BishopTable contains positional bonuses/penalties for bishops
+// BishopTable is the bishop piece-square table.
 var BishopTable = [64]int{
 	-20, -10, -10, -10, -10, -10, -10, -20,
 	-10, 5, 0, 0, 0, 0, 5, -10,
@@ -130,7 +129,7 @@ var BishopTable = [64]int{
 	-20, -10, -10, -10, -10, -10, -10, -20,
 }
 
-// RookTable contains positional bonuses/penalties for rooks
+// RookTable is the rook piece-square table.
 var RookTable = [64]int{
 	0, 0, 0, 5, 5, 0, 0, 0,
 	-5, 0, 0, 0, 0, 0, 0, -5,
@@ -142,7 +141,7 @@ var RookTable = [64]int{
 	0, 0, 0, 0, 0, 0, 0, 0,
 }
 
-// QueenTable contains positional bonuses/penalties for queens
+// QueenTable is the queen piece-square table.
 var QueenTable = [64]int{
 	-20, -10, -10, -5, -5, -10, -10, -20,
 	-10, 0, 5, 0, 0, 0, 0, -10,
@@ -154,7 +153,7 @@ var QueenTable = [64]int{
 	-20, -10, -10, -5, -5, -10, -10, -20,
 }
 
-// KingTable contains positional bonuses/penalties for kings (middle game)
+// KingTable is the middlegame king piece-square table.
 var KingTable = [64]int{
 	20, 30, 10, 0, 0, 10, 30, 20,
 	20, 20, 0, 0, 0, 0, 20, 20,
@@ -166,8 +165,7 @@ var KingTable = [64]int{
 	-30, -40, -40, -50, -50, -40, -40, -30,
 }
 
-// PawnTable contains positional bonuses/penalties for pawns
-// Oriented a1-first: index 0 = a1, index 63 = h8 (White's perspective)
+// PawnTable is the middlegame pawn piece-square table.
 var PawnTable = [64]int{
 	0, 0, 0, 0, 0, 0, 0, 0,
 	5, 10, 10, -20, -20, 10, 10, 5,
@@ -179,8 +177,7 @@ var PawnTable = [64]int{
 	0, 0, 0, 0, 0, 0, 0, 0,
 }
 
-// PawnTableEndgame contains endgame pawn bonuses.
-// Oriented a1-first like PawnTable.
+// PawnTableEndgame is the endgame pawn piece-square table.
 var PawnTableEndgame = [64]int{
 	0, 0, 0, 0, 0, 0, 0, 0,
 	10, 10, 10, 10, 10, 10, 10, 10,
@@ -192,8 +189,7 @@ var PawnTableEndgame = [64]int{
 	0, 0, 0, 0, 0, 0, 0, 0,
 }
 
-// KingTableEndgame contains endgame king bonuses.
-// Oriented a1-first like KingTable.
+// KingTableEndgame is the endgame king piece-square table.
 var KingTableEndgame = [64]int{
 	-50, -40, -30, -20, -20, -30, -40, -50,
 	-30, -20, -10, 0, 0, -10, -20, -30,

@@ -5,9 +5,8 @@ import (
 )
 
 const (
-	// HistoryMaxScore bounds every entry via gravity clamping: updates follow
-	// entry += bonus - entry*|bonus|/HistoryMaxScore, so scores asymptotically
-	// approach +-HistoryMaxScore instead of hitting a hard clamp.
+	// HistoryMaxScore scales each history update:
+	// entry += bonus - entry*bonus/HistoryMaxScore.
 	HistoryMaxScore = 16384
 
 	// HistoryDecayFactor halves all entries once per search.

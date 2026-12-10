@@ -129,6 +129,6 @@ func runZobristPlayout(t *testing.T, fen string, seed int64) {
 		}
 		checkHash(fmt.Sprintf("ply %d chosen move %s after re-make", ply, moveString(chosen)))
 
-		player = opposite(player)
+		player = oppositePlayer(player)
 	}
 }

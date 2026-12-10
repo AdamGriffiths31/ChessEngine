@@ -1,8 +1,6 @@
 package eval
 
 import (
-	"fmt"
-	"strings"
 	"testing"
 
 	"github.com/AdamGriffiths31/ChessEngine/internal/board"
@@ -294,30 +292,6 @@ func createBoardFromFEN(t testing.TB, fen string) *board.Board {
 		t.Fatalf("Failed to create board from FEN %s: %v", fen, err)
 		return nil
 	}
-
-	if testing.Short() {
-		return b
-	}
-
-	testName := t.Name()
-	if strings.Contains(testName, "Benchmark") {
-		return b
-	}
-
-	t.Logf("Board from FEN: %s", fen)
-	for rank := 7; rank >= 0; rank-- {
-		line := fmt.Sprintf("%d ", rank+1)
-		for file := range 8 {
-			piece := b.GetPiece(rank, file)
-			if piece == board.Empty {
-				line += "."
-			} else {
-				line += string(piece)
-			}
-		}
-		t.Logf("%s", line)
-	}
-	t.Logf("  abcdefgh")
 
 	return b
 }
