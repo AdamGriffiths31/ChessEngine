@@ -154,7 +154,7 @@ func assertBestMoveIsLegalAfterE2E4(t *testing.T, lines []string) {
 
 	found := false
 	for i := range legalMoves.Count {
-		if converter.ToUCI(legalMoves.Moves[i]) == bestMoveUCI {
+		if legalMoves.Moves[i].UCI() == bestMoveUCI {
 			found = true
 			break
 		}
@@ -162,7 +162,7 @@ func assertBestMoveIsLegalAfterE2E4(t *testing.T, lines []string) {
 	if !found {
 		legalUCI := make([]string, legalMoves.Count)
 		for i := range legalMoves.Count {
-			legalUCI[i] = converter.ToUCI(legalMoves.Moves[i])
+			legalUCI[i] = legalMoves.Moves[i].UCI()
 		}
 		t.Errorf("bestmove %q is not legal after 1.e4; legal moves: %s", bestMoveUCI, strings.Join(legalUCI, " "))
 	}

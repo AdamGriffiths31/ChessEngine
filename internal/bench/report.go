@@ -1,3 +1,5 @@
+// Package bench provides chess engine benchmarking utilities: Strategic Test
+// Suite (STS) scoring and SPRT testing.
 package bench
 
 import (
@@ -14,7 +16,7 @@ import (
 // GenerateReport regenerates the STS history table from the JSONL
 // result files under resultsDir.
 func GenerateReport(resultsDir string) (string, error) {
-	stsTable, err := GenerateSTSHistoryTable(resultsDir)
+	stsTable, err := generateSTSHistoryTable(resultsDir)
 	if err != nil {
 		return "", err
 	}
@@ -26,9 +28,9 @@ func GenerateReport(resultsDir string) (string, error) {
 	return b.String(), nil
 }
 
-// GenerateSTSHistoryTable builds a markdown table (one row per file) from
+// generateSTSHistoryTable builds a markdown table (one row per file) from
 // the trailing summary line of every sts_*.jsonl file under resultsDir.
-func GenerateSTSHistoryTable(resultsDir string) (string, error) {
+func generateSTSHistoryTable(resultsDir string) (string, error) {
 	pattern := filepath.Join(resultsDir, "sts_*.jsonl")
 	files, err := filepath.Glob(pattern)
 	if err != nil {

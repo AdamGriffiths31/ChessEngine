@@ -38,38 +38,6 @@ func captures(p board.Piece) func(*board.Move) {
 	return func(m *board.Move) { m.Captured, m.IsCapture = p, true }
 }
 
-func TestMoveConverter_ToUCI(t *testing.T) {
-	converter := NewMoveConverter()
-
-	offBoard := mv("e2", "e4", board.WhitePawn)
-	offBoard.From = board.Square{File: 8, Rank: 0}
-
-	tests := []struct {
-		name string
-		move board.Move
-		want string
-	}{
-		{"pawn move", mv("e2", "e4", board.WhitePawn), "e2e4"},
-		{"knight move", mv("b1", "c3", board.WhiteKnight), "b1c3"},
-		{"white promotion", mv("a7", "a8", board.WhitePawn, promotesTo(board.WhiteQueen)), "a7a8q"},
-		{"black promotion", mv("h2", "h1", board.BlackPawn, promotesTo(board.BlackKnight)), "h2h1n"},
-		{"off-board square", offBoard, "0000"},
-
-		{"white kingside castling", mv("e1", "g1", board.WhiteKing, castling), "e1g1"},
-		{"black queenside castling", mv("e8", "c8", board.BlackKing, castling), "e8c8"},
-
-		{"rook move sharing castling squares", mv("e1", "a1", board.WhiteRook), "e1a1"},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := converter.ToUCI(tt.move); got != tt.want {
-				t.Errorf("ToUCI() = %q, want %q", got, tt.want)
-			}
-		})
-	}
-}
-
 func TestMoveConverter_FromUCI(t *testing.T) {
 	converter := NewMoveConverter()
 

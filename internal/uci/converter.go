@@ -14,11 +14,6 @@ func NewMoveConverter() *MoveConverter {
 	return &MoveConverter{}
 }
 
-// ToUCI converts an internal Move to UCI notation (e.g., "e2e4", "e7e8q").
-func (mc *MoveConverter) ToUCI(move board.Move) string {
-	return move.UCI()
-}
-
 // FromUCI converts UCI notation to internal Move representation.
 func (mc *MoveConverter) FromUCI(uciMove string, b *board.Board) (board.Move, error) {
 	if b == nil {

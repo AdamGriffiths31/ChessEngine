@@ -21,6 +21,20 @@ func isMateScore(score eval.EvaluationScore) bool {
 	return score >= eval.MateScore-MateDistanceThreshold || score <= -eval.MateScore+MateDistanceThreshold
 }
 
+// MateMoves returns the mate distance in moves encoded by score.
+// ok is false when score is not a mate score; zero can still be a mate.
+func MateMoves(score int) (moves int, ok bool) {
+	mate := int(eval.MateScore)
+	switch {
+	case score >= mate-MateDistanceThreshold:
+		return (mate - score + 1) / 2, true
+	case score <= -mate+MateDistanceThreshold:
+		return -((mate + score) / 2), true
+	default:
+		return 0, false
+	}
+}
+
 func scoreToTT(score eval.EvaluationScore, ply int) eval.EvaluationScore {
 	if score >= eval.MateScore-MateDistanceThreshold {
 		return score + eval.EvaluationScore(ply)

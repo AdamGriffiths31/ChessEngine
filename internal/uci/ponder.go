@@ -85,5 +85,5 @@ func (ue *Engine) ponderMove(result search.Result) string {
 	if !ue.ponderEnabled() || len(pv) < 2 {
 		return ""
 	}
-	return ue.converter.ToUCI(pv[1])
+	return pv[1].UCI()
 }

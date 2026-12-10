@@ -10,7 +10,6 @@ import (
 
 	"github.com/AdamGriffiths31/ChessEngine/internal/bench"
 	"github.com/AdamGriffiths31/ChessEngine/internal/board"
-	"github.com/AdamGriffiths31/ChessEngine/internal/eval"
 	"github.com/AdamGriffiths31/ChessEngine/internal/movegen"
 	"github.com/AdamGriffiths31/ChessEngine/internal/search"
 	"github.com/AdamGriffiths31/ChessEngine/internal/uci"
@@ -121,20 +120,8 @@ func searchMate(engine *search.MinimaxEngine, pos bench.MatePosition, config sea
 	start := time.Now()
 	result := engine.FindBestMove(context.Background(), b, player, config)
 	elapsed := time.Since(start)
-	mate := mateMoves(int(result.Score))
+	mate, _ := search.MateMoves(int(result.Score))
 	return mateResult{pos: pos, engineMate: mate, outcome: bench.ClassifyMate(mate, pos.BestMate), elapsed: elapsed}
-}
-
-func mateMoves(score int) int {
-	mate := int(eval.MateScore)
-	switch {
-	case score >= mate-search.MateDistanceThreshold:
-		return (mate - score + 1) / 2
-	case score <= -mate+search.MateDistanceThreshold:
-		return -((mate + score) / 2)
-	default:
-		return 0
-	}
 }
 
 func outcomeLabel(o bench.MateOutcome) string {

@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/AdamGriffiths31/ChessEngine/internal/eval"
 	"github.com/AdamGriffiths31/ChessEngine/internal/search"
 )
 
@@ -166,22 +165,12 @@ func (ph *ProtocolHandler) FormatBestMove(move, ponder string) string {
 	return fmt.Sprintf("bestmove %s", move)
 }
 
-// formatScore renders a search score as a UCI score field. Scores within
-// MateDistanceThreshold of the mate bound encode a forced mate as
-// MateScore minus the plies to mate; UCI wants "mate N" in moves, positive when
-// the side to move delivers it and negative when it is mated.
+// formatScore renders a search score as a UCI score field.
 func formatScore(score int) string {
-	mate := int(eval.MateScore)
-	switch {
-	case score >= mate-search.MateDistanceThreshold:
-		plies := mate - score
-		return fmt.Sprintf("mate %d", (plies+1)/2)
-	case score <= -mate+search.MateDistanceThreshold:
-		plies := mate + score
-		return fmt.Sprintf("mate %d", -(plies / 2))
-	default:
-		return fmt.Sprintf("cp %d", score)
+	if moves, ok := search.MateMoves(score); ok {
+		return fmt.Sprintf("mate %d", moves)
 	}
+	return fmt.Sprintf("cp %d", score)
 }
 
 // FormatInfo formats search info during thinking.
