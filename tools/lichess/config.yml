@@ -1,4 +1,3 @@
-token: "xxxxxxxxxxxxxxxxxxxxxx"    # Lichess OAuth2 Token.
 url: "https://lichess.org/"        # Lichess base URL.
 
 engine:                            # Engine settings.
@@ -13,22 +12,6 @@ engine:                            # Engine settings.
   protocol: "uci"                  # "uci", "xboard" or "homemade"
   ponder: true                     # Think on opponent's time.
 
-  polyglot:
-    enabled: false                 # Activate polyglot book.
-    book:
-      standard:                    # List of book file paths for variant standard.
-        - engines/book1.bin
-        - engines/book2.bin
-#     atomic:                      # List of book file paths for variant atomic.
-#       - engines/atomicbook1.bin
-#       - engines/atomicbook2.bin
-#     etc.
-#     Use the same pattern for 'chess960', 'giveaway' (antichess), 'crazyhouse', 'horde', 'kingofthehill', 'racingkings' and '3check' as well.
-    min_weight: 1                  # Does not select moves with weight below min_weight (min 0, max: 100 if normalization isn't "none" else 65535).
-    selection: "weighted_random"   # Move selection is one of "weighted_random", "uniform_random" or "best_move" (but not below the min_weight in the 2nd and 3rd case).
-    max_depth: 20                  # How many moves from the start to take from the book.
-    normalization: "none"          # Normalization method for the book weights. One of "none", "sum", or "max".
-
   draw_or_resign:
     resign_enabled: false          # Whether or not the bot should resign.
     resign_score: -1000            # If the score is less than or equal to this value, the bot resigns (in cp).
@@ -39,40 +22,6 @@ engine:                            # Engine settings.
     offer_draw_for_egtb_zero: true # If true the bot will offer/accept draw in positions where the online_egtb returns a wdl of 0.
     offer_draw_moves: 10           # How many moves in a row the absolute value of the score has to be below the draw value.
     offer_draw_pieces: 10          # Only if the pieces on board are less than or equal to this value, the bot offers/accepts draw.
-
-  online_moves:
-    max_out_of_book_moves: 10      # Stop using online opening books after they don't have a move for 'max_out_of_book_moves' positions. Doesn't apply to the online endgame tablebases.
-    max_retries: 2                 # The maximum amount of retries when getting an online move.
-    # max_depth: 10                # How many moves from the start to take from online books. Default is no limit.
-    chessdb_book:
-      enabled: false               # Whether or not to use chessdb book.
-      min_time: 20                 # Minimum time (in seconds) to use chessdb book.
-      max_time: 10800              # Maximum starting game time (in seconds) to use chessdb book.
-      move_quality: "good"         # One of "all", "good", "best".
-      min_depth: 20                # Only for move_quality: "best".
-    lichess_cloud_analysis:
-      enabled: false               # Whether or not to use lichess cloud analysis.
-      min_time: 20                 # Minimum time (in seconds) the bot must have to use cloud analysis.
-      max_time: 10800              # Maximum starting game time (in seconds) the bot must have to use cloud analysis.
-      move_quality: "best"         # One of "good", "best".
-      max_score_difference: 50     # Only for move_quality: "good". The maximum score difference (in cp) between the best move and the other moves.
-      min_depth: 20
-      min_knodes: 0
-    lichess_opening_explorer:
-      enabled: false
-      min_time: 20
-      max_time: 10800              # Maximum starting game time (in seconds) the bot must have to use the lichess opening explorer.
-      source: "masters"            # One of "lichess", "masters", "player"
-      player_name: ""              # The lichess username. Leave empty for the bot's username to be used. Used only when source is "player".
-      sort: "winrate"              # One of "winrate", "games_played"
-      min_games: 10                # Minimum number of times a move must have been played to be chosen.
-    online_egtb:
-      enabled: false               # Whether or not to enable online endgame tablebases.
-      min_time: 20                 # Minimum time (in seconds) the bot must have to use online EGTBs.
-      max_time: 10800              # Maximum starting game time (in seconds) the bot must have to use online EGTBs.
-      max_pieces: 8                # Maximum number of pieces on the board to use endgame tablebases.
-      source: "lichess"            # One of "lichess", "chessdb".
-      move_quality: "best"         # One of "best" or "suggest" (it takes all the moves with the same WDL and tells the engine to only consider these; will move instantly if there is only 1 "good" move).
 
   lichess_bot_tbs:                 # The tablebases list here will be read by lichess-bot, not the engine.
     syzygy:
@@ -128,15 +77,6 @@ challenge:                         # Incoming challenges.
   min_days: 1                      # Minimum number of days per move to accept a challenge for a correspondence game.
   variants:                        # Chess variants to accept (https://lichess.org/variant).
     - standard
-#   - fromPosition
-#   - antichess
-#   - atomic
-#   - chess960
-#   - crazyhouse
-#   - horde
-#   - kingOfTheHill
-#   - racingKings
-#   - threeCheck
   time_controls:                   # Time controls to accept (bots are not allowed to play ultraBullet).
     - bullet
     - blitz
@@ -204,31 +144,3 @@ matchmaking:
 #   - example.com/blocklist
   include_challenge_block_list: false  # Do not challenge bots in the challenge: block_list/online_block_list in addition to the matchmaking block list.
 #  challenge_decliner_file_name:   # If the user wants to permanently stop challenging bots that decline challenges, specify the name of the file to store the bot names. If the path is not absolute, it will be relative to the current directory.
-
-
-# overrides:                       # List of overrides for the matchmaking specifications above. When a challenge is created, either the default specification above or one of the overrides will be randomly chosen.
-#   bullet_only_horde:             # Name of the override. Can be anything as long as each override has a unique name ("bullet_only_horde" and "easy_chess960" in these examples).
-#     challenge_variant: "horde"   # List of options to override. Only the options mentioned will change when making the challenge. The rest will follow the default matchmaking options above.
-#     challenge_initial_time:
-#       - 1
-#       - 2
-#     challenge_increment:
-#       - 0
-#       - 1
-#
-#   easy_chess960:
-#     challenge_variant: "chess960"
-#     opponent_min_rating: 400
-#     opponent_max_rating: 1200
-#     opponent_rating_difference:
-#     challenge_mode: casual
-#
-#   no_pressure_correspondence:
-#     challenge_initial_time:
-#     challenge_increment:
-#     challenge_days:
-#       - 2
-#       - 3
-#     challenge_mode: casual
-#
-# The following configurations cannot be overridden: allow_matchmaking, challenge_timeout, challenge_filter and block_list.

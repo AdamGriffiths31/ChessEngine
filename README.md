@@ -176,7 +176,7 @@ Test a new network against the current one with an SPRT, passing `EvalFile=<path
 ### Bench signature
 
 `uci bench` (or `bench` inside a UCI session) searches a fixed position set to depth 9 and prints
-`Bench: <nodes> nodes <nps> nps`. The node count is deterministic, so put it in commit messages (`Bench: 1890275`). A
+`Bench: <nodes> nodes <nps> nps`. The node count is deterministic, so put it in commit messages. A
 change that alters the count changes search behaviour.
 
 ### SPRT regression testing
@@ -194,7 +194,6 @@ compares two saves with [benchstat](https://pkg.go.dev/golang.org/x/perf/cmd/ben
 
 ### Test suite
 
-- Unit tests in 60 test files
 - Perft tests that check move generation at depths 1-6
 - Integration tests for the UCI protocol and game flow
 - Strategic Test Suite (STS) with 600 positions that test positional evaluation
@@ -240,8 +239,6 @@ go test -run TestPerft ./internal/movegen
 - STS score: 510/600 (85%), STS rating about 3210, from 10 positions per file across STS1-6 at 5 seconds a move
 
 ## Technical details
-
-Comment conventions are in [docs/comment-guidelines.md](docs/comment-guidelines.md).
 
 ### Search algorithm
 

@@ -7,7 +7,7 @@ GOFLAGS := -ldflags="-s -w"
 GOBUILDFLAGS := $(GOFLAGS) -trimpath
 # -timeout 30m: internal/movegen (deep perft) exceeds go test's default 10m
 # per-binary timeout under -race + coverage instrumentation on this
-# hardware. Task 2.7 gates deep perft behind testing.Short(); revisit then.
+# hardware.
 GOTESTFLAGS := -race -coverprofile=coverage.out -timeout 30m
 MODULE := github.com/AdamGriffiths31/ChessEngine
 # Short commit SHA used to name saved benchmark result files (bench-save).
@@ -22,7 +22,6 @@ BENCH_BINARY := tools/bin/bench
 BUILD_DIR := bin
 TOOLS_DIR := tools
 COVERAGE_DIR := coverage
-DIST_DIR := dist
 
 # Go needs a writable temp dir and build cache. Some shells (e.g. MSYS2
 # make on Windows) strip TMP/TEMP/LocalAppData from the recipe environment,
@@ -96,7 +95,7 @@ help:
 
 # Build targets
 .PHONY: build
-build: deps fmt vet lint main uci benchbin
+build: main uci benchbin
 
 .PHONY: main
 main: $(BUILD_DIR) $(GOTMPDIR_DIR) $(GOCACHE_DIR)
@@ -112,28 +111,6 @@ uci: $(TOOLS_DIR)/bin $(GOTMPDIR_DIR) $(GOCACHE_DIR)
 benchbin: $(TOOLS_DIR)/bin $(GOTMPDIR_DIR) $(GOCACHE_DIR)
 	@echo "Building bench binary..."
 	$(GO) build $(GOBUILDFLAGS) -o $(BENCH_BINARY) ./cmd/bench
-
-# Cross-compilation targets
-.PHONY: build-linux
-build-linux:
-	@echo "Building for Linux..."
-	GOOS=linux GOARCH=amd64 $(GO) build $(GOBUILDFLAGS) -o $(BUILD_DIR)/$(MAIN_BINARY)-linux-amd64 ./cmd/gchess
-	GOOS=linux GOARCH=amd64 $(GO) build $(GOBUILDFLAGS) -o $(TOOLS_DIR)/bin/uci-linux-amd64 ./cmd/uci
-
-.PHONY: build-windows
-build-windows:
-	@echo "Building for Windows..."
-	GOOS=windows GOARCH=amd64 $(GO) build $(GOBUILDFLAGS) -o $(BUILD_DIR)/$(MAIN_BINARY)-windows-amd64.exe ./cmd/gchess
-	GOOS=windows GOARCH=amd64 $(GO) build $(GOBUILDFLAGS) -o $(TOOLS_DIR)/bin/uci-windows-amd64.exe ./cmd/uci
-
-.PHONY: build-macos
-build-macos:
-	@echo "Building for macOS..."
-	GOOS=darwin GOARCH=amd64 $(GO) build $(GOBUILDFLAGS) -o $(BUILD_DIR)/$(MAIN_BINARY)-darwin-amd64 ./cmd/gchess
-	GOOS=darwin GOARCH=amd64 $(GO) build $(GOBUILDFLAGS) -o $(TOOLS_DIR)/bin/uci-darwin-amd64 ./cmd/uci
-
-.PHONY: build-all-platforms
-build-all-platforms: build-linux build-windows build-macos
 
 # Development targets
 .PHONY: deps
@@ -228,11 +205,9 @@ install: build
 clean:
 	@echo "Cleaning build artifacts..."
 	rm -rf $(BUILD_DIR)
-	rm -rf $(TOOLS_DIR)/bin/chess_engine $(TOOLS_DIR)/bin/uci $(TOOLS_DIR)/bin/bench
-	rm -rf $(TOOLS_DIR)/bin/*-linux-amd64* $(TOOLS_DIR)/bin/*-windows-amd64* $(TOOLS_DIR)/bin/*-darwin-amd64*
+	rm -rf $(TOOLS_DIR)/bin/uci $(TOOLS_DIR)/bin/bench
 	rm -f coverage.out
 	rm -rf $(COVERAGE_DIR)
-	rm -rf $(DIST_DIR)
 	rm -rf $(GOTMPDIR_DIR)
 	rm -rf $(GOCACHE_DIR)
 
@@ -241,7 +216,6 @@ clean-all: clean
 	@echo "Cleaning everything..."
 	rm -rf logs/
 	rm -rf $(TOOLS_DIR)/results/*.pgn $(TOOLS_DIR)/results/*.log
-	rm -rf ui/logs/
 	rm -rf profiles/
 	find . -name "*.test" -delete
 	find . -name "*.prof" -delete
@@ -250,7 +224,6 @@ clean-all: clean
 clean-logs:
 	@echo "Cleaning log files..."
 	rm -rf logs/
-	rm -rf ui/logs/
 	rm -rf $(TOOLS_DIR)/results/*.log
 
 .PHONY: clean-results
@@ -265,8 +238,6 @@ check-deps:
 	@command -v go >/dev/null 2>&1 || (echo "Go is not installed" && exit 1)
 	@command -v golangci-lint >/dev/null 2>&1 || echo "Warning: golangci-lint not found. Install with: GOTOOLCHAIN=go1.26.4 go install github.com/golangci/golangci-lint/cmd/golangci-lint@v1.64.8"
 	@command -v zip >/dev/null 2>&1 || echo "Warning: zip not found (only needed for 'make dist'). On Git Bash/MSYS2: pacman -S zip"
-	@test -f $(TOOLS_DIR)/engines/cutechess-cli || echo "Warning: cutechess-cli not found at $(TOOLS_DIR)/engines/cutechess-cli"
-	@test -f $(TOOLS_DIR)/engines/stockfish || echo "Warning: stockfish not found at $(TOOLS_DIR)/engines/stockfish"
 	@echo "Dependency check complete."
 
 .PHONY: check-golangci-lint
@@ -291,22 +262,6 @@ $(GOCACHE_DIR):
 
 coverage-dir:
 	mkdir -p $(COVERAGE_DIR)
-
-dist-dir:
-	mkdir -p $(DIST_DIR)
-
-# Distribution targets
-.PHONY: dist
-dist: dist-dir build-all-platforms
-	@command -v zip >/dev/null 2>&1 || (echo "zip is required for 'make dist' (packages the Windows artifact). On Git Bash/MSYS2: pacman -S zip" && exit 1)
-	@echo "Creating distribution packages..."
-	# Linux
-	tar -czf $(DIST_DIR)/chess-engine-linux-amd64.tar.gz -C $(BUILD_DIR) $(MAIN_BINARY)-linux-amd64 -C ../$(TOOLS_DIR)/bin uci-linux-amd64
-	# Windows
-	zip -j $(DIST_DIR)/chess-engine-windows-amd64.zip $(BUILD_DIR)/$(MAIN_BINARY)-windows-amd64.exe $(TOOLS_DIR)/bin/uci-windows-amd64.exe
-	# macOS
-	tar -czf $(DIST_DIR)/chess-engine-darwin-amd64.tar.gz -C $(BUILD_DIR) $(MAIN_BINARY)-darwin-amd64 -C ../$(TOOLS_DIR)/bin uci-darwin-amd64
-	@echo "Distribution packages created in $(DIST_DIR)/"
 
 # Quick development commands
 .PHONY: chess
