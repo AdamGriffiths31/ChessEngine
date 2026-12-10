@@ -25,7 +25,6 @@ type State struct {
 	GameOver  bool
 	Winner    Player
 	IsDraw    bool
-	EnPassant *board.Square
 }
 
 // Engine manages the chess game state and move execution.
@@ -35,22 +34,26 @@ type Engine struct {
 	hashHistory []uint64
 }
 
-// NewEngine creates a new chess engine with starting position.
-func NewEngine() *Engine {
+func startingPosition() (*State, uint64) {
 	initialBoard, err := board.FromFEN("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1")
 	if err != nil {
 		panic(fmt.Sprintf("failed to create starting position: %v", err))
 	}
 
+	return &State{
+		Board:     initialBoard,
+		MoveCount: 1,
+		GameOver:  false,
+	}, book.GetPolyglotHash().HashPosition(initialBoard)
+}
+
+// NewEngine creates a new chess engine with starting position.
+func NewEngine() *Engine {
+	state, hash := startingPosition()
 	return &Engine{
-		state: &State{
-			Board:     initialBoard,
-			MoveCount: 1,
-			GameOver:  false,
-			EnPassant: nil,
-		},
+		state:       state,
 		generator:   movegen.NewGenerator(),
-		hashHistory: []uint64{book.GetPolyglotHash().HashPosition(initialBoard)},
+		hashHistory: []uint64{hash},
 	}
 }
 
@@ -139,18 +142,9 @@ func opponentOf(p Player) Player {
 
 // Reset returns the engine to the starting position.
 func (e *Engine) Reset() {
-	initialBoard, err := board.FromFEN("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1")
-	if err != nil {
-		panic(fmt.Sprintf("failed to create starting position: %v", err))
-	}
-
-	e.state = &State{
-		Board:     initialBoard,
-		MoveCount: 1,
-		GameOver:  false,
-		EnPassant: nil,
-	}
-	e.hashHistory = []uint64{book.GetPolyglotHash().HashPosition(initialBoard)}
+	state, hash := startingPosition()
+	e.state = state
+	e.hashHistory = []uint64{hash}
 }
 
 // GetCurrentFEN returns the current position in FEN notation.

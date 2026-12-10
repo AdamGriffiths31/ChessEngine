@@ -146,10 +146,7 @@ func TestSEE_ComplexExchanges(t *testing.T) {
 
 func TestSEE_EnPassant(t *testing.T) {
 	t.Parallel()
-	b := board.NewBoard()
-	b.SetPiece(4, 4, board.WhitePawn)
-	b.SetPiece(4, 3, board.BlackPawn)
-	b.SetEnPassantTarget(board.Square{Rank: 5, File: 3}, true)
+	b := createBoardFromFEN(t, "8/8/8/3pP3/8/8/8/8 w - d6 0 1")
 
 	move := board.Move{
 		From:        board.Square{Rank: 4, File: 4},

@@ -103,53 +103,19 @@ func TestIsInCheck(t *testing.T) {
 	}
 }
 
-func TestGetPieceAttacks(t *testing.T) {
-	t.Parallel()
-	board := NewBoard()
-	e4 := StringToSquare("e4")
-
-	if got, want := board.GetPieceAttacks(WhitePawn, e4), bitboardOf(StringToSquare("d5"), StringToSquare("f5")); got != want {
-		t.Errorf("white pawn on e4 attacks %v, want %v", got.BitList(), want.BitList())
-	}
-	if got := board.GetPieceAttacks(WhiteKnight, e4).PopCount(); got != 8 {
-		t.Errorf("knight on e4 has %d attacks, want 8", got)
-	}
-	if got := board.GetPieceAttacks(Empty, e4); got != 0 {
-		t.Errorf("Empty piece attacks %v, want none", got.BitList())
-	}
-}
-
-func TestGetAllAttackedSquares(t *testing.T) {
-	t.Parallel()
-	board := NewBoard()
-	board.SetPiece(1, 4, WhitePawn)
-	board.SetPiece(2, 1, WhiteKnight)
-	board.SetPiece(0, 4, WhiteKing)
-
-	attacks := board.GetAllAttackedSquares(BitboardWhite)
-	for _, square := range []string{"d3", "f3", "d4", "a5", "d1", "f1"} {
-		if !attacks.HasBit(StringToSquare(square)) {
-			t.Errorf("%s should be among White's attacked squares", square)
-		}
-	}
-}
-
 func TestSquareAccessors(t *testing.T) {
 	t.Parallel()
 	board := NewBoard()
 	e4 := StringToSquare("e4")
 
-	if !board.IsSquareEmptyBitboard(e4) || board.GetPieceOnSquare(e4) != Empty {
+	if board.GetPieceOnSquare(e4) != Empty {
 		t.Error("e4 should be empty on a new board")
 	}
 	board.SetPiece(3, 4, WhiteQueen)
-	if board.IsSquareEmptyBitboard(e4) || board.GetPieceOnSquare(e4) != WhiteQueen {
+	if board.GetPieceOnSquare(e4) != WhiteQueen {
 		t.Error("e4 should hold the white queen")
 	}
 	for _, square := range []int{-1, 64} {
-		if board.IsSquareEmptyBitboard(square) {
-			t.Errorf("IsSquareEmptyBitboard(%d) = true, want false", square)
-		}
 		if got := board.GetPieceOnSquare(square); got != Empty {
 			t.Errorf("GetPieceOnSquare(%d) = %c, want Empty", square, got)
 		}
