@@ -10,21 +10,21 @@ import (
 func TestProberProbe(t *testing.T) {
 	tests := []struct {
 		name    string
-		files   []string
+		file    string
 		fen     string
 		wantHit bool
 	}{
-		{"no book files", nil, startFEN, false},
-		{"opening move found", []string{performanceBin}, startFEN, true},
-		{"past the move limit", []string{performanceBin}, "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 11", false},
-		{"position not in the book", []string{performanceBin}, "8/8/8/4k3/8/8/4K3/8 w - - 0 1", false},
+		{"no book file", "", startFEN, false},
+		{"opening move found", performanceBin, startFEN, true},
+		{"past the move limit", performanceBin, "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 11", false},
+		{"position not in the book", performanceBin, "8/8/8/4k3/8/8/4K3/8 w - - 0 1", false},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if len(tt.files) > 0 {
-				if _, err := os.Stat(tt.files[0]); os.IsNotExist(err) {
-					t.Skipf("%s not found", tt.files[0])
+			if tt.file != "" {
+				if _, err := os.Stat(tt.file); os.IsNotExist(err) {
+					t.Skipf("%s not found", tt.file)
 				}
 			}
 			b, err := board.FromFEN(tt.fen)
@@ -32,7 +32,7 @@ func TestProberProbe(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			move, ok := NewProber(tt.files).Probe(b)
+			move, ok := NewProber(tt.file).Probe(b)
 			if ok != tt.wantHit {
 				t.Fatalf("Probe hit = %v, want %v (move %+v)", ok, tt.wantHit, move)
 			}
@@ -44,7 +44,7 @@ func TestProberProbe(t *testing.T) {
 }
 
 func TestProberLoadFailureIsGracefulAndCached(t *testing.T) {
-	p := NewProber([]string{"testdata/does-not-exist.bin"})
+	p := NewProber("testdata/does-not-exist.bin")
 	b, err := board.FromFEN(startFEN)
 	if err != nil {
 		t.Fatal(err)
@@ -55,8 +55,8 @@ func TestProberLoadFailureIsGracefulAndCached(t *testing.T) {
 			t.Errorf("Probe hit with an unloadable book: %+v", move)
 		}
 	}
-	if p.service != nil {
-		t.Error("service should stay nil after a failed load")
+	if p.book != nil {
+		t.Error("book should stay nil after a failed load")
 	}
 	if !p.attempted {
 		t.Error("attempted should be set after the first load")

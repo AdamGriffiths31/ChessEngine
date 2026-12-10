@@ -1,3 +1,4 @@
+// Package book provides chess opening book functionality with Polyglot format support.
 package book
 
 import (
@@ -19,12 +20,6 @@ var (
 	ErrBookNotLoaded = errors.New("opening book not loaded")
 )
 
-// OpeningBook defines the interface for opening book implementations
-type OpeningBook interface {
-	// LookupMove finds book moves for the given position hash
-	LookupMove(hash uint64, b *board.Board) ([]Move, error)
-}
-
 // Move represents a move from an opening book with associated metadata
 type Move struct {
 	Move board.Move
@@ -39,28 +34,4 @@ type PolyglotEntry struct {
 	Move uint16
 
 	Weight uint16
-
-	Learn uint32
-}
-
-// Manager manages multiple opening books
-type Manager struct {
-	books []OpeningBook
-}
-
-// AddBook adds an opening book to the manager
-func (bm *Manager) AddBook(book OpeningBook) {
-	bm.books = append(bm.books, book)
-}
-
-// LookupMove searches the books in the order they were added
-func (bm *Manager) LookupMove(hash uint64, b *board.Board) ([]Move, error) {
-	for _, book := range bm.books {
-		moves, err := book.LookupMove(hash, b)
-		if err == nil && len(moves) > 0 {
-			return moves, nil
-		}
-	}
-
-	return nil, ErrPositionNotFound
 }
