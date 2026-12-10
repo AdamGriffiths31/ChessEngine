@@ -26,12 +26,12 @@ An SPRT plays two engine builds against each other until the result is statistic
    bash .claude/skills/running-sprt/scripts/build-engines.sh <scratch> [base-ref] [dev-ref]
    ```
 
-   The script prints both bench signatures. Matching signatures mean search did not change, so use bounds `-2`/`0` or skip the match.
+   The script builds both engines with `GOTOOLCHAIN=go1.27.0+auto` and `GOEXPERIMENT=simd`, including a base commit whose `go.mod` still says Go 1.26. It prints both bench signatures. Matching signatures mean search did not change, so use bounds `-2`/`0` or skip the match.
 
 3. **Run the match** in the background:
 
    ```bash
-   go run ./cmd/bench sprt -base <scratch>/base-uci.exe -dev <scratch>/dev-uci.exe \
+   GOEXPERIMENT=simd go run ./cmd/bench sprt -base <scratch>/base-uci.exe -dev <scratch>/dev-uci.exe \
      -tc 1+0.05 -games 4000 -concurrency 8 -elo0 0 -elo1 5 > <scratch>/sprt.log 2>&1
    ```
 

@@ -44,13 +44,13 @@ func runSTS(args []string) error {
 	fmt.Printf("Loading EPD file: %s\n", *epdFile)
 	content, err := os.ReadFile(*epdFile)
 	if err != nil {
-		return fmt.Errorf("Failed to read EPD file %s: %w", *epdFile, err)
+		return fmt.Errorf("failed to read EPD file %s: %w", *epdFile, err)
 	}
 	epdContent := string(content)
 
 	positions, err := epd.ParseEPDFile(epdContent)
 	if err != nil {
-		return fmt.Errorf("Failed to parse EPD file: %w", err)
+		return fmt.Errorf("failed to parse EPD file: %w", err)
 	}
 
 	fmt.Printf("Loaded %d positions\n", len(positions))

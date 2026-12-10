@@ -2,7 +2,7 @@
 
 ## Flags
 
-Run `go run ./cmd/bench sprt -h` for the full list.
+Run `GOEXPERIMENT=simd go run ./cmd/bench sprt -h` for the full list.
 
 | Flag | Default | Meaning |
 |------|---------|---------|

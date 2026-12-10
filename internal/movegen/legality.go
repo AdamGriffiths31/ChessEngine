@@ -70,7 +70,7 @@ func isMoveLegal(b *board.Board, move board.Move, kingSquare int, pinnedPieces b
 		return b.GetAttackersToSquareWithOccupancy(toSquare, enemy.color, b.AllPieces.ClearBit(kingSquare)) == 0
 	}
 
-	if !evasions.HasBit(toSquare) && !(move.IsEnPassant && evasions.HasBit(move.EnPassantCapturedSquare().Index())) {
+	if !evasions.HasBit(toSquare) && (!move.IsEnPassant || !evasions.HasBit(move.EnPassantCapturedSquare().Index())) {
 		return false
 	}
 
