@@ -39,6 +39,7 @@ func TestCalculateScore(t *testing.T) {
 		name          string
 		bestMove      string
 		avoidMove     string
+		moveScores    []MoveScore
 		engineMove    board.Move
 		expectedScore int
 	}{
@@ -60,13 +61,41 @@ func TestCalculateScore(t *testing.T) {
 			engineMove:    board.Move{From: board.Square{File: 4, Rank: 1}, To: board.Square{File: 4, Rank: 3}},
 			expectedScore: 0,
 		},
+		{
+			name: "STS partial credit",
+			moveScores: []MoveScore{
+				{Move: "e2e4", Points: 4},
+				{Move: "d2d4", Points: 10},
+			},
+			engineMove:    board.Move{From: board.Square{File: 4, Rank: 1}, To: board.Square{File: 4, Rank: 3}},
+			expectedScore: 4,
+		},
+		{
+			name:     "Move scores take priority over best move",
+			bestMove: "e2e4",
+			moveScores: []MoveScore{
+				{Move: "e2e4", Points: 3},
+			},
+			engineMove:    board.Move{From: board.Square{File: 4, Rank: 1}, To: board.Square{File: 4, Rank: 3}},
+			expectedScore: 3,
+		},
+		{
+			name: "STS avoid overrides a miss",
+			moveScores: []MoveScore{
+				{Move: "d2d4", Points: 10},
+			},
+			avoidMove:     "e2e4",
+			engineMove:    board.Move{From: board.Square{File: 4, Rank: 1}, To: board.Square{File: 4, Rank: 3}},
+			expectedScore: 0,
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			position := &Position{
-				BestMove:  tt.bestMove,
-				AvoidMove: tt.avoidMove,
+				BestMove:   tt.bestMove,
+				AvoidMove:  tt.avoidMove,
+				MoveScores: tt.moveScores,
 			}
 
 			engine.moveToReturn = tt.engineMove

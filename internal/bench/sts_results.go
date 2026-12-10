@@ -22,7 +22,6 @@ type PositionRecord struct {
 	Chosen   string        `json:"chosen"`
 	Score    int           `json:"score"`
 	Stats    *search.Stats `json:"stats,omitempty"`
-	Source   string        `json:"source,omitempty"`
 }
 
 // NewSTSPositionRecord builds a JSONL position record from one scored EPD

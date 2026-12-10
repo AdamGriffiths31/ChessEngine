@@ -72,7 +72,7 @@ func runSTS(args []string) error {
 		MaxTime:  time.Duration(*timeout) * time.Second,
 	}
 
-	scorer := epd.NewSTSScorerWithTTClear(engine, searchConfig, *verbose, *clearTT)
+	scorer := epd.NewSTSScorerWithTTClear(engine, searchConfig, false, *clearTT)
 
 	rootPath, err := os.Getwd()
 	if err != nil {
@@ -97,12 +97,6 @@ func runSTS(args []string) error {
 	fmt.Printf("\nRunning STS benchmark...\n")
 	fmt.Printf("------------------------\n")
 
-	if *verbose {
-		fmt.Printf("%-4s %-10s %-10s %-6s %-8s %-8s %-6s %s\n",
-			"#", "Best Move", "Engine", "Score", "Time", "Nodes", "Depth", "Comment")
-		fmt.Printf("-------------------------------------------------------------------------------------------\n")
-	}
-
 	startTime := time.Now()
 	ctx := context.Background()
 	results := scorer.ScoreSuite(ctx, positions, "STS Benchmark", onResult)
@@ -110,7 +104,7 @@ func runSTS(args []string) error {
 
 	displayResults(results, *verbose, totalTime)
 
-	stsRating := calculateSTSRating(results.ScorePercent)
+	stsRating := bench.CalculateSTSRating(results.ScorePercent)
 	agg := bench.ComputeSTSAggregates(results.Results, totalTime)
 	avgTime := time.Duration(0)
 	if results.PositionCount > 0 {
@@ -154,10 +148,10 @@ func displayResults(results epd.STSSuiteResult, verbose bool, totalTime time.Dur
 	fmt.Printf("Total time: %v\n", totalTime)
 	fmt.Printf("Average time per position: %v\n", totalTime/time.Duration(results.PositionCount))
 
-	stsRating := calculateSTSRating(results.ScorePercent)
+	stsRating := bench.CalculateSTSRating(results.ScorePercent)
 	fmt.Printf("Approximate STS Rating: %d\n", stsRating)
 
-	showPerformanceCategory(stsRating)
+	bench.ShowPerformanceCategory(stsRating)
 
 	if verbose {
 		fmt.Printf("\nDetailed Position Results:\n")
@@ -185,7 +179,7 @@ func displayResults(results epd.STSSuiteResult, verbose bool, totalTime time.Dur
 				display = "FEN: " + result.Position.Board.ToFEN()
 			}
 
-			nodesStr := formatNodes(result.Result.Stats.NodesSearched)
+			nodesStr := bench.FormatNodeCount(float64(result.Result.Stats.NodesSearched))
 
 			fmt.Printf("%-4d %-10s %-10s %-6d %-8v %-8s %-6d %s\n",
 				i+1,
@@ -213,53 +207,6 @@ func displayResults(results epd.STSSuiteResult, verbose bool, totalTime time.Dur
 	fmt.Printf("Average score per position: %.2f/10\n", avgScore)
 
 	fmt.Printf("Average depth: %.1f\n", agg.AvgDepth)
-	fmt.Printf("Total nodes: %s\n", formatNodes(agg.TotalNodes))
-	fmt.Printf("Nodes per second: %s\n", formatNodes(int64(agg.NodesPerSec)))
-}
-
-func calculateSTSRating(scorePercent float64) int {
-
-	switch {
-	case scorePercent >= 90:
-		return 3400 + int((scorePercent-90)*20)
-	case scorePercent >= 80:
-		return 3200 + int((scorePercent-80)*20)
-	case scorePercent >= 70:
-		return 3000 + int((scorePercent-70)*20)
-	case scorePercent >= 60:
-		return 2700 + int((scorePercent-60)*30)
-	case scorePercent >= 50:
-		return 2400 + int((scorePercent-50)*30)
-	}
-	return int(2000 + scorePercent*8)
-}
-
-func showPerformanceCategory(rating int) {
-	fmt.Printf("Performance Category: ")
-
-	switch {
-	case rating >= 3400:
-		fmt.Printf("Elite (GM+ level)\n")
-	case rating >= 3200:
-		fmt.Printf("Very Strong (Strong GM level)\n")
-	case rating >= 3000:
-		fmt.Printf("Strong (IM+ level)\n")
-	case rating >= 2700:
-		fmt.Printf("Good (Expert+ level)\n")
-	case rating >= 2400:
-		fmt.Printf("Decent (Club level)\n")
-	default:
-		fmt.Printf("Weak (Beginner level)\n")
-	}
-
-	fmt.Printf("Reference: Stockfish 8+ typically scores 3300-3400+\n")
-}
-
-func formatNodes(nodes int64) string {
-	if nodes >= 1000000 {
-		return fmt.Sprintf("%.1fM", float64(nodes)/1000000.0)
-	} else if nodes >= 1000 {
-		return fmt.Sprintf("%.1fK", float64(nodes)/1000.0)
-	}
-	return fmt.Sprintf("%d", nodes)
+	fmt.Printf("Total nodes: %s\n", bench.FormatNodeCount(float64(agg.TotalNodes)))
+	fmt.Printf("Nodes per second: %s\n", bench.FormatNodeCount(agg.NodesPerSec))
 }

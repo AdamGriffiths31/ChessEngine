@@ -89,49 +89,25 @@ func (scorer *STSScorer) ScorePosition(ctx context.Context, position *Position) 
 	}
 }
 
+func (scorer *STSScorer) matchesExpected(engineMove board.Move, engineMoveStr, algebraicMove, expected string) bool {
+	return engineMoveStr == expected ||
+		algebraicMove == expected ||
+		scorer.moveMatches(engineMove, expected)
+}
+
 func (scorer *STSScorer) calculateScore(position *Position, engineMove board.Move, engineMoveStr, algebraicMove string) int {
 	if len(position.MoveScores) > 0 {
-		return scorer.calculateSTSScore(position, engineMove, engineMoveStr, algebraicMove)
+		for _, moveScore := range position.MoveScores {
+			if scorer.matchesExpected(engineMove, engineMoveStr, algebraicMove, moveScore.Move) {
+				return moveScore.Points
+			}
+		}
+	} else if position.BestMove != "" && scorer.matchesExpected(engineMove, engineMoveStr, algebraicMove, position.BestMove) {
+		return 10
 	}
 
-	return scorer.calculateSimpleScore(position, engineMove, engineMoveStr, algebraicMove)
-}
-
-func (scorer *STSScorer) calculateSTSScore(position *Position, engineMove board.Move, engineMoveStr, algebraicMove string) int {
-	for _, moveScore := range position.MoveScores {
-		if engineMoveStr == moveScore.Move ||
-			algebraicMove == moveScore.Move ||
-			scorer.moveMatches(engineMove, moveScore.Move) {
-			return moveScore.Points
-		}
-	}
-
-	if position.AvoidMove != "" {
-		if engineMoveStr == position.AvoidMove ||
-			algebraicMove == position.AvoidMove ||
-			scorer.moveMatches(engineMove, position.AvoidMove) {
-			return 0
-		}
-	}
-
-	return 1
-}
-
-func (scorer *STSScorer) calculateSimpleScore(position *Position, engineMove board.Move, engineMoveStr, algebraicMove string) int {
-	if position.BestMove != "" {
-		if engineMoveStr == position.BestMove ||
-			algebraicMove == position.BestMove ||
-			scorer.moveMatches(engineMove, position.BestMove) {
-			return 10
-		}
-	}
-
-	if position.AvoidMove != "" {
-		if engineMoveStr == position.AvoidMove ||
-			algebraicMove == position.AvoidMove ||
-			scorer.moveMatches(engineMove, position.AvoidMove) {
-			return 0
-		}
+	if position.AvoidMove != "" && scorer.matchesExpected(engineMove, engineMoveStr, algebraicMove, position.AvoidMove) {
+		return 0
 	}
 
 	return 1
