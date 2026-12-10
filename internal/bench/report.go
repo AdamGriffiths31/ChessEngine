@@ -52,7 +52,7 @@ func generateSTSHistoryTable(resultsDir string) (string, error) {
 			slog.Warn("bench report: skipping STS results file", "path", f, "error", err)
 			continue
 		}
-		b.WriteString(formatSTSHistoryRow(summary))
+		b.WriteString(FormatSTSHistoryRow(summary))
 		b.WriteString("\n")
 	}
 
@@ -89,7 +89,8 @@ func readSTSSummary(resultsDir, name string) (STSSummaryRecord, error) {
 	return STSSummaryRecord{}, fmt.Errorf("%s has no data lines", name)
 }
 
-func formatSTSHistoryRow(s STSSummaryRecord) string {
+// FormatSTSHistoryRow renders one STS history markdown row.
+func FormatSTSHistoryRow(s STSSummaryRecord) string {
 	avgTime := (time.Duration(s.AvgTimeMS) * time.Millisecond).Round(time.Millisecond)
 	totalTime := (time.Duration(s.TotalTimeMS) * time.Millisecond).Round(time.Second)
 
@@ -107,13 +108,14 @@ func formatSTSHistoryRow(s STSSummaryRecord) string {
 		s.TimeoutSeconds,
 		avgTime,
 		totalTime,
-		formatNodeCount(s.NodesPerSecond),
+		FormatNodeCount(s.NodesPerSecond),
 		s.AverageDepth,
 		s.Notes,
 	)
 }
 
-func formatNodeCount(nodes float64) string {
+// FormatNodeCount renders a node count with a K or M suffix.
+func FormatNodeCount(nodes float64) string {
 	switch {
 	case nodes >= 1_000_000:
 		return fmt.Sprintf("%.1fM", nodes/1_000_000)
@@ -122,4 +124,46 @@ func formatNodeCount(nodes float64) string {
 	default:
 		return fmt.Sprintf("%.0f", nodes)
 	}
+}
+
+// CalculateSTSRating maps a truncated STS percent to the history-file rating.
+func CalculateSTSRating(scorePercent float64) int {
+	scorePercentInt := int(scorePercent)
+
+	switch {
+	case scorePercentInt >= 90:
+		return 3400 + (scorePercentInt-90)*20/10
+	case scorePercentInt >= 80:
+		return 3200 + (scorePercentInt-80)*20/10
+	case scorePercentInt >= 70:
+		return 3000 + (scorePercentInt-70)*20/10
+	case scorePercentInt >= 60:
+		return 2700 + (scorePercentInt-60)*30/10
+	case scorePercentInt >= 50:
+		return 2400 + (scorePercentInt-50)*30/10
+	default:
+		return 2000 + scorePercentInt*8/10
+	}
+}
+
+// ShowPerformanceCategory prints the rating band for an STS rating.
+func ShowPerformanceCategory(rating int) {
+	fmt.Printf("Performance Category: ")
+
+	switch {
+	case rating >= 3400:
+		fmt.Printf("Elite (GM+ level)\n")
+	case rating >= 3200:
+		fmt.Printf("Very Strong (Strong GM level)\n")
+	case rating >= 3000:
+		fmt.Printf("Strong (IM+ level)\n")
+	case rating >= 2700:
+		fmt.Printf("Good (Expert+ level)\n")
+	case rating >= 2400:
+		fmt.Printf("Decent (Club level)\n")
+	default:
+		fmt.Printf("Weak (Beginner level)\n")
+	}
+
+	fmt.Printf("Reference: Stockfish 8+ typically scores 3300-3400+\n")
 }

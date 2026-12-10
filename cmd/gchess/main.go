@@ -1,4 +1,4 @@
-// Package main provides the entry point for the chess engine application.
+// Package main runs the STS benchmark.
 package main
 
 import (
@@ -9,48 +9,11 @@ import (
 	"github.com/AdamGriffiths31/ChessEngine/cmd/gchess/modes"
 )
 
-func showBanner() {
-	fmt.Print(`
-   ╔═════════════════════════════════════════════════════╗
-   ║                                                     ║
-   ║   ██████   ██████  █    █  ██████  ██████  ██████   ║
-   ║   █        █       █    █  █       █       █        ║
-   ║   █  ████  █       ██████  █████   ██████  ██████   ║
-   ║   █    █   █       █    █  █            █       █   ║
-   ║   ██████   ██████  █    █  ██████  ██████  ██████   ║
-   ║                                                     ║
-   ║     ♔ ♕ ♖ ♗ ♘ ♙    Chess Engine    ♙ ♘ ♗ ♖ ♕ ♔      ║
-   ║                                                     ║
-   ╚═════════════════════════════════════════════════════╝
-`)
-}
-
 func main() {
 	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo})))
 
-	showBanner()
-	fmt.Println("Select mode:")
-	fmt.Println("1. STS Benchmark")
-	fmt.Print("\nEnter choice (1): ")
-
-	var choice int
-	if _, err := fmt.Scanln(&choice); err != nil {
-		fmt.Printf("Error reading input: %v\n", err)
-		return
-	}
-
-	var err error
-	switch choice {
-	case 1:
-		stsMode := modes.NewSTSMode()
-		err = stsMode.Run()
-	default:
-		fmt.Println("Invalid choice")
-		os.Exit(1)
-	}
-
-	if err != nil {
-		fmt.Printf("Error running game: %v\n", err)
+	if err := modes.NewSTSMode().Run(); err != nil {
+		fmt.Printf("Error running STS: %v\n", err)
 		os.Exit(1)
 	}
 }

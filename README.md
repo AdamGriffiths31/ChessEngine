@@ -126,12 +126,9 @@ file, and `hce` selects the hand-written evaluation.
 ### Benchmark launcher
 
 ```bash
-# Build and run the gchess benchmark launcher
+# Build and run the STS benchmark
 GOEXPERIMENT=simd go build -o chessengine ./cmd/gchess
 ./chessengine
-
-# Choose mode:
-# 1. STS Benchmark
 ```
 
 ### Benchmarking

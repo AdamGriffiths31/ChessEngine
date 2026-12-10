@@ -1,4 +1,4 @@
-// Package modes implements various game execution modes for the chess engine.
+// Package modes runs the STS benchmark.
 package modes
 
 import (
@@ -47,6 +47,7 @@ type STSResults struct {
 	GitCommit       string
 	Config          STSConfig
 	JSONLFile       string
+	summary         bench.STSSummaryRecord
 }
 
 // NewSTSMode creates a new STS benchmark mode
@@ -248,7 +249,7 @@ func (sm *STSMode) runSTSBenchmark(config STSConfig, epdFiles []string) (*STSRes
 
 	results.TotalTime = time.Since(startTime)
 	results.ScorePercent = float64(results.TotalScore) / float64(results.MaxScore) * 100.0
-	results.STSRating = sm.calculateSTSRating(results.ScorePercent)
+	results.STSRating = bench.CalculateSTSRating(results.ScorePercent)
 
 	agg := bench.ComputeSTSAggregates(allResults, results.TotalTime)
 	results.CorrectMoves = agg.CorrectMoves
@@ -289,35 +290,8 @@ func (sm *STSMode) runSTSBenchmark(config STSConfig, epdFiles []string) (*STSRes
 		slog.Warn("failed to write STS JSONL summary record", "error", err)
 	}
 
+	results.summary = summary
 	return results, nil
-}
-
-func (sm *STSMode) calculateSTSRating(scorePercent float64) int {
-	scorePercentInt := int(scorePercent)
-
-	switch {
-	case scorePercentInt >= 90:
-		return 3400 + (scorePercentInt-90)*20/10
-	case scorePercentInt >= 80:
-		return 3200 + (scorePercentInt-80)*20/10
-	case scorePercentInt >= 70:
-		return 3000 + (scorePercentInt-70)*20/10
-	case scorePercentInt >= 60:
-		return 2700 + (scorePercentInt-60)*30/10
-	case scorePercentInt >= 50:
-		return 2400 + (scorePercentInt-50)*30/10
-	default:
-		return 2000 + scorePercentInt*8/10
-	}
-}
-
-func (sm *STSMode) formatNodes(nodes int64) string {
-	if nodes >= 1000000 {
-		return fmt.Sprintf("%.1fM", float64(nodes)/1000000.0)
-	} else if nodes >= 1000 {
-		return fmt.Sprintf("%.1fK", float64(nodes)/1000.0)
-	}
-	return fmt.Sprintf("%d", nodes)
 }
 
 func (sm *STSMode) displayResults(results *STSResults) {
@@ -333,30 +307,9 @@ func (sm *STSMode) displayResults(results *STSResults) {
 	avgTimePerPosition := results.TotalTime / time.Duration(results.PositionsTested)
 	fmt.Printf("Average time per position: %v\n", avgTimePerPosition.Round(time.Millisecond))
 	fmt.Printf("Average depth: %.1f\n", results.AverageDepth)
-	fmt.Printf("Nodes per second: %s\n", sm.formatNodes(results.NodesPerSecond))
+	fmt.Printf("Nodes per second: %s\n", bench.FormatNodeCount(float64(results.NodesPerSecond)))
 
-	sm.showPerformanceCategory(results.STSRating)
-}
-
-func (sm *STSMode) showPerformanceCategory(rating int) {
-	fmt.Printf("Performance Category: ")
-
-	switch {
-	case rating >= 3400:
-		fmt.Printf("Elite (GM+ level)\n")
-	case rating >= 3200:
-		fmt.Printf("Very Strong (Strong GM level)\n")
-	case rating >= 3000:
-		fmt.Printf("Strong (IM+ level)\n")
-	case rating >= 2700:
-		fmt.Printf("Good (Expert+ level)\n")
-	case rating >= 2400:
-		fmt.Printf("Decent (Club level)\n")
-	default:
-		fmt.Printf("Weak (Beginner level)\n")
-	}
-
-	fmt.Printf("Reference: Stockfish 8+ typically scores 3300-3400+\n")
+	bench.ShowPerformanceCategory(results.STSRating)
 }
 
 func (sm *STSMode) saveResults(results *STSResults) error {
@@ -379,32 +332,7 @@ func (sm *STSMode) saveResults(results *STSResults) error {
 	}
 	defer func() { _ = f.Close() }()
 
-	timestamp := time.Now().Format("2006-01-02 15:04")
-	epdDescription := fmt.Sprintf("STS1-%d (%d files)", len(results.Files), len(results.Files))
-	avgTime := results.TotalTime / time.Duration(results.PositionsTested)
-	notes := fmt.Sprintf("depth=%d, timeout=%ds, %d per file, %d files",
-		results.Config.Depth, results.Config.Timeout, results.Config.MaxPositions, len(results.Files))
-
-	npsFormatted := sm.formatNodes(results.NodesPerSecond)
-	line := fmt.Sprintf("| %s | %s | %s | %d | %d | %d | %.0f%% | %d | %d | %d | %ds | %v | %v | %s | %.1f | %s |\n",
-		timestamp,
-		results.GitCommit,
-		epdDescription,
-		results.PositionsTested,
-		results.TotalScore,
-		results.MaxScore,
-		results.ScorePercent,
-		results.STSRating,
-		results.CorrectMoves,
-		results.Config.Depth,
-		results.Config.Timeout,
-		avgTime.Round(time.Millisecond),
-		results.TotalTime.Round(time.Second),
-		npsFormatted,
-		results.AverageDepth,
-		notes)
-
-	_, err = f.WriteString(line)
+	_, err = f.WriteString(bench.FormatSTSHistoryRow(results.summary) + "\n")
 	return err
 }
 
