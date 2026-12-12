@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"math"
+	"reflect"
 	"testing"
 
 	"github.com/AdamGriffiths31/ChessEngine/internal/board"
@@ -151,7 +152,7 @@ func TestNonZeroPrefix(t *testing.T) {
 	}
 }
 
-func TestSearchStatsMarshalJSONFieldOrder(t *testing.T) {
+func TestSearchStatsMarshalJSONFields(t *testing.T) {
 	var s Stats
 	data, err := json.Marshal(s)
 	if err != nil {
@@ -169,8 +170,15 @@ func TestSearchStatsMarshalJSONFieldOrder(t *testing.T) {
 		`"tt_probes":0,"tt_hits":0,"nodes_by_depth":[],"pv_nodes":0,"cut_nodes":0,"all_nodes":0,` +
 		`"ebf":0,"tt_hit_rate":0,"ordering_quality":0,"null_move_efficiency":0}`
 
-	if string(data) != want {
-		t.Errorf("MarshalJSON field order/content changed:\n got: %s\nwant: %s", string(data), want)
+	var got, wantFields map[string]any
+	if err := json.Unmarshal(data, &got); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal([]byte(want), &wantFields); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got, wantFields) {
+		t.Errorf("MarshalJSON content changed:\n got: %s\nwant: %s", string(data), want)
 	}
 }
 

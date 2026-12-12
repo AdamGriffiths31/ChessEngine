@@ -12,7 +12,7 @@ const rfpStartFEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 
 func TestTryReverseFutility_Fires(t *testing.T) {
 	m := NewMinimaxEngine()
-	margin := m.searchState.searchParams.RFPMargin
+	margin := eval.EvaluationScore(RFPMargin)
 
 	t.Run("white to move", func(t *testing.T) {
 		b := testutil.MustFromFEN(t, rfpStartFEN)
@@ -44,21 +44,18 @@ func TestTryReverseFutility_Declines(t *testing.T) {
 		beta       eval.EvaluationScore
 		staticEval eval.EvaluationScore
 		inCheck    bool
-		disable    bool
 	}{
-		{"in check", rfpStartFEN, 2, 99, 100, 600, true, false},
-		{"PV window", rfpStartFEN, 2, 0, 200, 600, false, false},
-		{"too deep", rfpStartFEN, 99, 99, 100, 600, false, false},
-		{"depth zero", rfpStartFEN, 0, 99, 100, 600, false, false},
-		{"eval margin too small", rfpStartFEN, 2, 99, 100, 150, false, false},
-		{"beta near mate", rfpStartFEN, 2, eval.MateScore - 1, eval.MateScore, 600, false, false},
-		{"no non-pawn material", "6k1/8/8/8/8/8/P7/K7 w - - 0 1", 2, 99, 100, 600, false, false},
-		{"disabled", rfpStartFEN, 2, 99, 100, 600, false, true},
+		{"in check", rfpStartFEN, 2, 99, 100, 600, true},
+		{"PV window", rfpStartFEN, 2, 0, 200, 600, false},
+		{"too deep", rfpStartFEN, 99, 99, 100, 600, false},
+		{"depth zero", rfpStartFEN, 0, 99, 100, 600, false},
+		{"eval margin too small", rfpStartFEN, 2, 99, 100, 150, false},
+		{"beta near mate", rfpStartFEN, 2, eval.MateScore - 1, eval.MateScore, 600, false},
+		{"no non-pawn material", "6k1/8/8/8/8/8/P7/K7 w - - 0 1", 2, 99, 100, 600, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			m := NewMinimaxEngine()
-			m.searchState.searchParams.RFPEnabled = !tt.disable
 			b := testutil.MustFromFEN(t, tt.fen)
 			score, done := m.tryReverseFutility(b, movegen.White, tt.depth, tt.alpha, tt.beta, tt.staticEval, tt.inCheck)
 			if done || score != 0 {

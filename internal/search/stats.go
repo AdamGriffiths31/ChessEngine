@@ -53,57 +53,58 @@ type RootMove struct {
 	Score eval.EvaluationScore // from the side to move's point of view
 }
 
-// Stats tracks statistics during search
+// Stats tracks statistics during search. The json tags name the move-log
+// fields; MarshalJSON renders the fields tagged "-".
 type Stats struct {
-	NodesSearched      int64
-	Depth              int
-	Time               time.Duration
-	PrincipalVariation []board.Move
-	BookMoveUsed       bool
+	NodesSearched      int64         `json:"nodes_searched"`
+	Depth              int           `json:"depth"`
+	Time               time.Duration `json:"-"`
+	PrincipalVariation []board.Move  `json:"-"`
+	BookMoveUsed       bool          `json:"book_move_used"`
 
 	// Iterations lists each completed iteration in depth order; StopReason says
 	// why the search ended (one of the StopReason constants).
-	Iterations []Iteration
-	StopReason string
+	Iterations []Iteration `json:"-"`
+	StopReason string      `json:"stop_reason"`
 
 	// RootMoves lists the root moves with an exact score in the last completed
 	// iteration, best first, at most MaxLoggedRootMoves. The chosen move is
 	// always first; the others raised alpha before a better move was found.
-	RootMoves []RootMove
+	RootMoves []RootMove `json:"-"`
 
-	LMRReductions int64
-	LMRReSearches int64
+	LMRReductions int64 `json:"lmr_reductions"`
+	LMRReSearches int64 `json:"lmr_re_searches"`
 
-	NullMoves               int64
-	NullCutoffs             int64
-	NullMoveZugzwangSkipped int64 // Null move declined: side to move has no non-pawn material
-	NullMoveSparseSkipped   int64 // Null move declined: board has NullMoveMaxPieces pieces or fewer
+	NullMoves               int64 `json:"null_moves"`
+	NullCutoffs             int64 `json:"null_cutoffs"`
+	NullMoveZugzwangSkipped int64 `json:"null_move_zugzwang_skipped"` // side to move has no non-pawn material
+	NullMoveSparseSkipped   int64 `json:"null_move_sparse_skipped"`   // NullMoveMaxPieces pieces or fewer
 
-	QNodes           int64
-	TTCutoffs        int64
-	FirstMoveCutoffs int64
-	TotalCutoffs     int64
-	DeltaPruned      int64
+	QNodes           int64 `json:"q_nodes"`
+	TTCutoffs        int64 `json:"tt_cutoffs"`
+	FirstMoveCutoffs int64 `json:"first_move_cutoffs"`
+	TotalCutoffs     int64 `json:"total_cutoffs"`
+	DeltaPruned      int64 `json:"delta_pruned"`
 
-	RFPCutoffs int64
+	RFPCutoffs int64 `json:"rfp_cutoffs"`
 
-	RazoringAttempts int64
-	RazoringCutoffs  int64
-	RazoringFailed   int64
+	RazoringAttempts int64 `json:"razoring_attempts"`
+	RazoringCutoffs  int64 `json:"razoring_cutoffs"`
+	RazoringFailed   int64 `json:"razoring_failed"`
 
-	FutilityPrunes int64
-	LMPPrunes      int64
+	FutilityPrunes int64 `json:"futility_prunes"`
+	LMPPrunes      int64 `json:"lmp_prunes"`
 
-	CutoffsByMoveIndex [64]int64
+	CutoffsByMoveIndex [64]int64 `json:"-"`
 
-	TTProbes int64
-	TTHits   int64
+	TTProbes int64 `json:"tt_probes"`
+	TTHits   int64 `json:"tt_hits"`
 
-	NodesByDepth [100]int64 // Nodes searched at each depth from root
+	NodesByDepth [100]int64 `json:"-"` // nodes searched at each ply from root
 
-	PVNodes  int64
-	CutNodes int64
-	AllNodes int64
+	PVNodes  int64 `json:"pv_nodes"`
+	CutNodes int64 `json:"cut_nodes"`
+	AllNodes int64 `json:"all_nodes"`
 }
 
 func (s *Stats) adoptCounters(counters Stats) {
@@ -170,57 +171,6 @@ func (s *Stats) NullMoveEfficiency() float64 {
 	return float64(s.NullCutoffs) / float64(s.NullMoves)
 }
 
-type searchStatsJSON struct {
-	NodesSearched      int64    `json:"nodes_searched"`
-	Depth              int      `json:"depth"`
-	TimeMS             int64    `json:"time_ms"`
-	PrincipalVariation []string `json:"principal_variation"`
-	BookMoveUsed       bool     `json:"book_move_used"`
-
-	StopReason string          `json:"stop_reason"`
-	Iterations []iterationJSON `json:"iterations"`
-	RootMoves  []rootMoveJSON  `json:"root_moves"`
-
-	LMRReductions int64 `json:"lmr_reductions"`
-	LMRReSearches int64 `json:"lmr_re_searches"`
-
-	NullMoves               int64 `json:"null_moves"`
-	NullCutoffs             int64 `json:"null_cutoffs"`
-	NullMoveZugzwangSkipped int64 `json:"null_move_zugzwang_skipped"`
-	NullMoveSparseSkipped   int64 `json:"null_move_sparse_skipped"`
-
-	QNodes           int64 `json:"q_nodes"`
-	TTCutoffs        int64 `json:"tt_cutoffs"`
-	FirstMoveCutoffs int64 `json:"first_move_cutoffs"`
-	TotalCutoffs     int64 `json:"total_cutoffs"`
-	DeltaPruned      int64 `json:"delta_pruned"`
-
-	RFPCutoffs int64 `json:"rfp_cutoffs"`
-
-	RazoringAttempts int64 `json:"razoring_attempts"`
-	RazoringCutoffs  int64 `json:"razoring_cutoffs"`
-	RazoringFailed   int64 `json:"razoring_failed"`
-
-	FutilityPrunes int64 `json:"futility_prunes"`
-	LMPPrunes      int64 `json:"lmp_prunes"`
-
-	CutoffsByMoveIndex []int64 `json:"cutoffs_by_move_index"`
-
-	TTProbes int64 `json:"tt_probes"`
-	TTHits   int64 `json:"tt_hits"`
-
-	NodesByDepth []int64 `json:"nodes_by_depth"`
-
-	PVNodes  int64 `json:"pv_nodes"`
-	CutNodes int64 `json:"cut_nodes"`
-	AllNodes int64 `json:"all_nodes"`
-
-	EBF                float64 `json:"ebf"`
-	TTHitRate          float64 `json:"tt_hit_rate"`
-	OrderingQuality    float64 `json:"ordering_quality"`
-	NullMoveEfficiency float64 `json:"null_move_efficiency"`
-}
-
 type iterationJSON struct {
 	Depth     int    `json:"depth"`
 	ScoreCP   int    `json:"score_cp"`
@@ -238,25 +188,16 @@ type rootMoveJSON struct {
 }
 
 func nonZeroPrefix(arr []int64) []int64 {
-	last := -1
-	for i, v := range arr {
-		if v != 0 {
-			last = i
-		}
+	n := len(arr)
+	for n > 0 && arr[n-1] == 0 {
+		n--
 	}
-	if last < 0 {
-		return []int64{}
-	}
-	out := make([]int64, last+1)
-	copy(out, arr[:last+1])
-	return out
+	return arr[:n:n]
 }
 
-// MarshalJSON produces a stable snapshot of s: the raw counters in a fixed
-// field order plus the derived metrics (EBF, TTHitRate, OrderingQuality,
-// NullMoveEfficiency). NodesByDepth and CutoffsByMoveIndex are truncated to
-// their non-zero prefix (see nonZeroPrefix); PrincipalVariation is rendered
-// as UCI move strings (e.g. "e2e4", "e7e8q").
+// MarshalJSON renders the counters plus the derived metrics. Moves are UCI
+// strings, durations are milliseconds, empty lists are [], and NodesByDepth
+// and CutoffsByMoveIndex drop their trailing zeros.
 func (s Stats) MarshalJSON() ([]byte, error) {
 	pv := make([]string, len(s.PrincipalVariation))
 	for i, m := range s.PrincipalVariation {
@@ -282,56 +223,30 @@ func (s Stats) MarshalJSON() ([]byte, error) {
 		rootMoves[i] = rootMoveJSON{Move: rm.Move.UCI(), ScoreCP: int(rm.Score)}
 	}
 
-	snapshot := searchStatsJSON{
-		NodesSearched:      s.NodesSearched,
-		Depth:              s.Depth,
+	type counters Stats
+	return json.Marshal(struct {
+		counters
+		TimeMS             int64           `json:"time_ms"`
+		PrincipalVariation []string        `json:"principal_variation"`
+		Iterations         []iterationJSON `json:"iterations"`
+		RootMoves          []rootMoveJSON  `json:"root_moves"`
+		CutoffsByMoveIndex []int64         `json:"cutoffs_by_move_index"`
+		NodesByDepth       []int64         `json:"nodes_by_depth"`
+		EBF                float64         `json:"ebf"`
+		TTHitRate          float64         `json:"tt_hit_rate"`
+		OrderingQuality    float64         `json:"ordering_quality"`
+		NullMoveEfficiency float64         `json:"null_move_efficiency"`
+	}{
+		counters:           counters(s),
 		TimeMS:             s.Time.Milliseconds(),
 		PrincipalVariation: pv,
-		BookMoveUsed:       s.BookMoveUsed,
-
-		StopReason: s.StopReason,
-		Iterations: iterations,
-		RootMoves:  rootMoves,
-
-		RFPCutoffs: s.RFPCutoffs,
-
-		LMRReductions: s.LMRReductions,
-		LMRReSearches: s.LMRReSearches,
-
-		NullMoves:               s.NullMoves,
-		NullCutoffs:             s.NullCutoffs,
-		NullMoveZugzwangSkipped: s.NullMoveZugzwangSkipped,
-		NullMoveSparseSkipped:   s.NullMoveSparseSkipped,
-
-		QNodes:           s.QNodes,
-		TTCutoffs:        s.TTCutoffs,
-		FirstMoveCutoffs: s.FirstMoveCutoffs,
-		TotalCutoffs:     s.TotalCutoffs,
-		DeltaPruned:      s.DeltaPruned,
-
-		RazoringAttempts: s.RazoringAttempts,
-		RazoringCutoffs:  s.RazoringCutoffs,
-		RazoringFailed:   s.RazoringFailed,
-
-		FutilityPrunes: s.FutilityPrunes,
-		LMPPrunes:      s.LMPPrunes,
-
+		Iterations:         iterations,
+		RootMoves:          rootMoves,
 		CutoffsByMoveIndex: nonZeroPrefix(s.CutoffsByMoveIndex[:]),
-
-		TTProbes: s.TTProbes,
-		TTHits:   s.TTHits,
-
-		NodesByDepth: nonZeroPrefix(s.NodesByDepth[:]),
-
-		PVNodes:  s.PVNodes,
-		CutNodes: s.CutNodes,
-		AllNodes: s.AllNodes,
-
+		NodesByDepth:       nonZeroPrefix(s.NodesByDepth[:]),
 		EBF:                s.EBF(),
 		TTHitRate:          s.TTHitRate(),
 		OrderingQuality:    s.OrderingQuality(),
 		NullMoveEfficiency: s.NullMoveEfficiency(),
-	}
-
-	return json.Marshal(snapshot)
+	})
 }

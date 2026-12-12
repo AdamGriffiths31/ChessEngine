@@ -17,7 +17,6 @@ type State struct {
 	killerTable      [MaxKillerDepth][2]board.Move
 	moveOrderBuffers [MaxKillerDepth][]int
 	searchStats      Stats
-	searchParams     Params
 	searchCancelled  bool
 
 	staticEvalStack [MaxKillerDepth]eval.EvaluationScore
@@ -53,7 +52,6 @@ func NewMinimaxEngine() *MinimaxEngine {
 		zobrist:       book.GetPolyglotHash(),
 		historyTable:  NewHistoryTable(),
 		seeCalculator: eval.NewSEECalculator(),
-		searchState:   State{searchParams: getParams()},
 	}
 
 	return engine
@@ -135,14 +133,7 @@ func (m *MinimaxEngine) TTStats() TTStats {
 
 // ClearSearchState clears transient search state between different positions
 func (m *MinimaxEngine) ClearSearchState() {
-	m.searchState.killerTable = [MaxKillerDepth][2]board.Move{}
-	m.searchState.moveOrderBuffers = [MaxKillerDepth][]int{}
-	m.searchState.searchStats = Stats{}
-	m.searchState.searchCancelled = false
-
-	m.searchState.board = nil
-	m.searchState.config = Config{}
-	m.searchState.pv = nil
+	m.searchState = State{}
 
 	m.zobristHistoryPly = 0
 	m.repetitionRootPly = 0
