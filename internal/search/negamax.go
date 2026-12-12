@@ -9,16 +9,15 @@ import (
 )
 
 type nodeInfo struct {
-	player      movegen.Player
-	depth       int
-	ply         int
-	beta        eval.EvaluationScore
-	collectPV   bool
-	inCheck     bool
-	isPV        bool
-	sparseBoard bool
-	stmEval     eval.EvaluationScore
-	lmpLimit    int
+	player    movegen.Player
+	depth     int
+	ply       int
+	beta      eval.EvaluationScore
+	collectPV bool
+	inCheck   bool
+	isPV      bool
+	stmEval   eval.EvaluationScore
+	lmpLimit  int
 }
 
 func sideRelative(score eval.EvaluationScore, player movegen.Player) eval.EvaluationScore {
@@ -122,16 +121,15 @@ func (m *MinimaxEngine) negamax(ctx context.Context, player movegen.Player, dept
 	}
 
 	n := nodeInfo{
-		player:      player,
-		depth:       depth,
-		ply:         ply,
-		beta:        beta,
-		collectPV:   collectPV,
-		inCheck:     inCheck,
-		isPV:        beta-alpha > 1,
-		sparseBoard: b.AllPieces.PopCount() <= NullMoveMaxPieces,
-		stmEval:     stmEval,
-		lmpLimit:    lmpLimit,
+		player:    player,
+		depth:     depth,
+		ply:       ply,
+		beta:      beta,
+		collectPV: collectPV,
+		inCheck:   inCheck,
+		isPV:      beta-alpha > 1,
+		stmEval:   stmEval,
+		lmpLimit:  lmpLimit,
 	}
 	return m.searchMoves(ctx, &n, hash, pseudoMoves, alpha)
 }
@@ -267,18 +265,17 @@ func cannotEvade(move *board.Move, evasions board.Bitboard) bool {
 }
 
 func (m *MinimaxEngine) shouldPruneQuiet(n *nodeInfo, move board.Move, givesCheck bool, alpha eval.EvaluationScore, quietsSearched int) bool {
-	if n.sparseBoard || n.inCheck || !move.IsQuiet() ||
+	if n.inCheck || !move.IsQuiet() ||
 		givesCheck || m.isKillerMove(move, n.ply) ||
 		isMateScore(alpha) {
 		return false
 	}
 
-	p := &m.searchState.searchParams
 	switch {
-	case n.depth <= p.FutilityMaxDepth && n.stmEval+p.FutilityMargins[n.depth] <= alpha:
+	case n.depth <= FutilityMaxDepth && n.stmEval+FutilityMargins[n.depth] <= alpha:
 		m.searchState.searchStats.FutilityPrunes++
 		return true
-	case !n.isPV && n.depth <= p.LMPMaxDepth && quietsSearched >= n.lmpLimit:
+	case !n.isPV && n.depth <= LMPMaxDepth && quietsSearched >= n.lmpLimit:
 		m.searchState.searchStats.LMPPrunes++
 		return true
 	}
@@ -376,14 +373,13 @@ func (m *MinimaxEngine) probeTT(hash uint64, depth, ply int, alpha, beta eval.Ev
 }
 
 func (m *MinimaxEngine) tryReverseFutility(b *board.Board, player movegen.Player, depth int, alpha, beta, stmEval eval.EvaluationScore, inCheck bool) (score eval.EvaluationScore, done bool) {
-	p := &m.searchState.searchParams
-	if !p.RFPEnabled || inCheck || depth <= 0 || depth > p.RFPMaxDepth ||
+	if inCheck || depth <= 0 || depth > RFPMaxDepth ||
 		beta-alpha != 1 ||
 		isMateScore(beta) ||
 		!hasNonPawnMaterial(b, player) {
 		return 0, false
 	}
-	margin := eval.EvaluationScore(depth) * p.RFPMargin
+	margin := eval.EvaluationScore(depth * RFPMargin)
 	if stmEval-margin >= beta {
 		m.searchState.searchStats.RFPCutoffs++
 		m.searchState.searchStats.CutNodes++
@@ -401,12 +397,13 @@ func (m *MinimaxEngine) tryNullMove(ctx context.Context, b *board.Board, player 
 		m.searchState.searchStats.NullMoveZugzwangSkipped++
 		return 0, false
 	}
+
 	if b.AllPieces.PopCount() <= NullMoveMaxPieces {
 		m.searchState.searchStats.NullMoveSparseSkipped++
 		return 0, false
 	}
 
-	nullReduction := m.searchState.searchParams.NullMoveReduction
+	nullReduction := NullMoveReduction
 	if depth >= NullMoveDeepDepth {
 		nullReduction++
 	}
@@ -450,9 +447,7 @@ func hasNonPawnMaterial(b *board.Board, player movegen.Player) bool {
 }
 
 func (m *MinimaxEngine) tryRazoring(ctx context.Context, player movegen.Player, depth int, alpha, beta eval.EvaluationScore, ply int, stmEval eval.EvaluationScore, inCheck bool) (score eval.EvaluationScore, done bool) {
-	p := &m.searchState.searchParams
-	if !p.RazoringEnabled || inCheck || depth > p.RazoringMaxDepth || depth <= 0 ||
-		isMateScore(alpha) || stmEval+p.RazoringMargins[depth] >= alpha {
+	if inCheck || depth != 1 || isMateScore(alpha) || stmEval+RazoringMargin >= alpha {
 		return 0, false
 	}
 
@@ -481,9 +476,6 @@ func (m *MinimaxEngine) recordCutoff(move board.Move, depth, ply, legalMoveCount
 
 	if !move.IsCapture {
 		m.storeKiller(move, ply)
-	}
-
-	if !move.IsCapture {
 		m.historyTable.Bonus(move, depth)
 	}
 	for j := range triedIndex {
@@ -511,8 +503,8 @@ func (m *MinimaxEngine) handleNoLegalMoves(inCheck bool, depth, ply int, hash ui
 }
 
 func (m *MinimaxEngine) calculateLMRReduction(depth, legalMoveCount int, inCheck, givesCheck bool, move board.Move, ply int) int {
-	if depth < m.searchState.searchParams.LMRMinDepth ||
-		legalMoveCount <= m.searchState.searchParams.LMRMinMoves ||
+	if depth < LMRMinDepth ||
+		legalMoveCount <= LMRMinMoves ||
 		inCheck ||
 		!move.IsQuiet() ||
 		m.isKillerMove(move, ply) {
@@ -521,13 +513,13 @@ func (m *MinimaxEngine) calculateLMRReduction(depth, legalMoveCount int, inCheck
 
 	reduction := LMRTable[min(depth, lmrTableDepths-1)][min(legalMoveCount, lmrTableMoves-1)]
 
-	historyScore := m.getHistoryScore(move)
+	historyScore := m.historyTable.GetHistoryScore(move)
 	switch {
-	case historyScore > m.searchState.searchParams.HistoryHighThreshold:
+	case historyScore > HistoryHighThreshold:
 		return 0
-	case historyScore > m.searchState.searchParams.HistoryMedThreshold:
+	case historyScore > HistoryMedThreshold:
 		reduction = reduction * 2 / 3
-	case historyScore < m.searchState.searchParams.HistoryLowThreshold:
+	case historyScore < HistoryLowThreshold:
 		reduction = reduction * 4 / 3
 	}
 

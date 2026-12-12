@@ -185,9 +185,8 @@ func unpackMove(packed uint32) board.Move {
 func (tt *TranspositionTable) Store(hash uint64, depth int, score eval.EvaluationScore,
 	entryType EntryType, bestMove board.Move) {
 
-	firstIndex := tt.getFirstBucketIndex(hash)
-	first := &tt.table[firstIndex]
-	second := &tt.table[tt.getSecondBucketIndex(firstIndex)]
+	first := &tt.table[hash&tt.mask]
+	second := &tt.table[(hash+1)&tt.mask]
 
 	target := second
 	switch {
@@ -217,14 +216,6 @@ func (tt *TranspositionTable) Store(hash uint64, depth int, score eval.Evaluatio
 	}
 }
 
-func (tt *TranspositionTable) getFirstBucketIndex(hash uint64) uint64 {
-	return hash & tt.mask
-}
-
-func (tt *TranspositionTable) getSecondBucketIndex(firstIndex uint64) uint64 {
-	return (firstIndex + 1) & tt.mask
-}
-
 func (tt *TranspositionTable) storeEntry(entry *TranspositionEntry, hash uint64, depth int,
 	score eval.EvaluationScore, entryType EntryType, bestMove board.Move) {
 	currentAge := tt.age & 3
@@ -249,8 +240,7 @@ func (tt *TranspositionTable) keepValue(entry *TranspositionEntry) int {
 
 // Probe looks up a position in the transposition table using two-bucket collision resolution
 func (tt *TranspositionTable) Probe(hash uint64) (*TranspositionEntry, bool) {
-	firstIndex := tt.getFirstBucketIndex(hash)
-	for _, index := range [2]uint64{firstIndex, tt.getSecondBucketIndex(firstIndex)} {
+	for _, index := range [2]uint64{hash & tt.mask, (hash + 1) & tt.mask} {
 		entry := &tt.table[index]
 		if entry.Hash != 0 && entry.Hash == hash {
 			if (hash & 0xFF) == 0 {

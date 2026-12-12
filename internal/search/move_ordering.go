@@ -94,7 +94,7 @@ func (m *MinimaxEngine) scoreMoves(b *board.Board, moveList *movegen.MoveList, p
 			}
 
 			if move.IsQuiet() {
-				score += int(m.getHistoryScore(move)) * historyScoreScale
+				score += int(m.historyTable.GetHistoryScore(move)) * historyScoreScale
 			}
 		}
 
@@ -147,8 +147,4 @@ func (m *MinimaxEngine) getCaptureScore(b *board.Board, move board.Move) int {
 		return scoreBadCapture + seeValue + badCaptureSEEFloor + mvvLvaScore
 	}
 	return scoreWorstCapture + seeValue + worstCaptureOffset + mvvLvaScore
-}
-
-func (m *MinimaxEngine) getHistoryScore(move board.Move) int32 {
-	return m.historyTable.GetHistoryScore(move)
 }

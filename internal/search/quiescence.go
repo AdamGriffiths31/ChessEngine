@@ -162,16 +162,18 @@ func (m *MinimaxEngine) shouldPruneCapture(b *board.Board, move board.Move, stan
 	return m.isDeltaPruned(move, standPat, alpha) || m.seeCalculator.SEE(b, move) < QSEEPruneThreshold
 }
 
+// deltaCaptureValue is the NNUE eval gained by winning victim, measured from
+// the start position with that piece removed.
 func deltaCaptureValue(victim board.Piece) evalpkg.EvaluationScore {
 	switch victim {
 	case board.WhitePawn, board.BlackPawn:
-		return 100
+		return 110
 	case board.WhiteKnight, board.BlackKnight, board.WhiteBishop, board.BlackBishop:
-		return 300
+		return 490
 	case board.WhiteRook, board.BlackRook:
-		return 500
+		return 700
 	case board.WhiteQueen, board.BlackQueen:
-		return 900
+		return 1210
 	}
 	return 0
 }

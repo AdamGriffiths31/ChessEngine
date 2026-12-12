@@ -21,8 +21,8 @@ const (
 	// sizing the principal-variation array, to accommodate check extensions.
 	PVArrayMargin = 20
 
-	// NullMoveMaxPieces is the piece count above which null-move pruning is
-	// trusted. At or below it, null-move cutoffs are skipped.
+	// NullMoveMaxPieces is the piece count at or below which null-move pruning
+	// is skipped, since zugzwang is common there.
 	NullMoveMaxPieces = 8
 
 	noStaticEval = eval.EvaluationScore(-32001)
@@ -44,9 +44,9 @@ const (
 
 	// QDeltaMargin is added to the stand-pat eval and the victim's value. A
 	// capture is skipped when the total still falls below alpha.
-	QDeltaMargin = 200
+	QDeltaMargin = 300
 	// QDeltaPromoBonus is added to that total for promotions.
-	QDeltaPromoBonus = 800
+	QDeltaPromoBonus = 1200
 	// QSEEPruneThreshold is the SEE below which quiescence skips a capture.
 	QSEEPruneThreshold = -100
 )
@@ -68,59 +68,34 @@ func init() {
 	}
 }
 
-// Params holds search parameters
-type Params struct {
-	NullMoveReduction    int
-	HistoryHighThreshold int32
-	HistoryMedThreshold  int32
-	HistoryLowThreshold  int32
+// Search pruning and reduction parameters.
+const (
+	NullMoveReduction = 2
 
-	// Reverse futility pruning (static null move): in non-PV nodes at shallow
-	// depth, if the static eval is already above beta by a depth-scaled margin,
-	// assume the node fails high without searching it.
-	RFPEnabled  bool
-	RFPMaxDepth int
-	RFPMargin   eval.EvaluationScore // Per-ply margin: eval - depth*RFPMargin >= beta
+	// LMR keeps full depth above HistoryHighThreshold, reduces by 2/3 above
+	// HistoryMedThreshold and by 4/3 below HistoryLowThreshold.
+	HistoryHighThreshold = 2000
+	HistoryMedThreshold  = 500
+	HistoryLowThreshold  = -500
 
-	RazoringEnabled  bool
-	RazoringMargins  [2]eval.EvaluationScore // Indexed by depth (index 0 unused)
-	RazoringMaxDepth int
+	// Reverse futility pruning: in non-PV nodes up to RFPMaxDepth, fail high
+	// when eval - depth*RFPMargin >= beta.
+	RFPMaxDepth = 6
+	RFPMargin   = 90
 
-	// Internal futility pruning: at shallow depth, skip quiet moves when the
-	// static eval plus a depth-scaled margin still cannot reach alpha.
-	// Giving-check moves are exempt.
-	FutilityMaxDepth int
-	FutilityMargins  [5]eval.EvaluationScore // Indexed by depth (index 0 unused)
+	// Razoring at depth 1: drop into quiescence when eval + RazoringMargin < alpha.
+	RazoringMargin = 125
 
-	// Late Move Pruning (LMP): in quiet nodes, once enough quiet moves have
-	// been searched without improving alpha, skip remaining quiets outright.
-	LMPMaxDepth int
+	// Futility pruning skips quiet moves when eval + FutilityMargins[depth]
+	// cannot reach alpha. Giving-check moves are exempt.
+	FutilityMaxDepth = 4
 
-	LMRMinDepth int
-	LMRMinMoves int
-}
+	// Late move pruning skips the remaining quiets once enough have been searched.
+	LMPMaxDepth = 5
 
-func getParams() Params {
-	return Params{
-		NullMoveReduction:    2,
-		HistoryHighThreshold: 2000,
-		HistoryMedThreshold:  500,
-		HistoryLowThreshold:  -500,
+	LMRMinDepth = 3
+	LMRMinMoves = 4
+)
 
-		RFPEnabled:  true,
-		RFPMaxDepth: 6,
-		RFPMargin:   90,
-
-		RazoringEnabled:  true,
-		RazoringMargins:  [2]eval.EvaluationScore{0, 125},
-		RazoringMaxDepth: 1,
-
-		FutilityMaxDepth: 4,
-		FutilityMargins:  [5]eval.EvaluationScore{0, 150, 250, 350, 450},
-
-		LMPMaxDepth: 5,
-
-		LMRMinDepth: 3,
-		LMRMinMoves: 4,
-	}
-}
+// FutilityMargins is indexed by depth (index 0 unused).
+var FutilityMargins = [FutilityMaxDepth + 1]eval.EvaluationScore{0, 150, 250, 350, 450}

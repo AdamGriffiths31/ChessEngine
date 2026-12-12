@@ -88,26 +88,8 @@ func TestTryNullMove_CutsOffWhenOpponentIsLost(t *testing.T) {
 	}
 }
 
-func TestTryRazoring_DeclinesWhenDisabled(t *testing.T) {
-	m := NewMinimaxEngine()
-	m.searchState.searchParams.RazoringEnabled = false
-
-	score, done := m.tryRazoring(context.Background(), movegen.White, 1, 100, 200, 1, -500, false)
-
-	if done {
-		t.Fatalf("razoring must decline when disabled")
-	}
-	if score != 0 {
-		t.Errorf("declined razoring score = %d, want 0", score)
-	}
-	if m.searchState.searchStats.RazoringAttempts != 0 {
-		t.Errorf("RazoringAttempts incremented while disabled: %d", m.searchState.searchStats.RazoringAttempts)
-	}
-}
-
 func TestTryRazoring_CutoffIncrementsAllNodes(t *testing.T) {
 	m := NewMinimaxEngine()
-	m.searchState.searchParams.RazoringEnabled = true
 	b := testutil.MustFromFEN(t, "4k3/8/8/8/8/8/8/qq2K3 w - - 0 1")
 	m.searchState.board = b
 	staticEval := m.evaluator.Evaluate(b)
@@ -132,7 +114,7 @@ func TestRecordCutoff_StoresKillerAndHistoryForQuietMove(t *testing.T) {
 	const ply = 3
 	const depth = 4
 
-	if m.getHistoryScore(move) != 0 {
+	if m.historyTable.GetHistoryScore(move) != 0 {
 		t.Fatalf("precondition: history score should start at 0")
 	}
 
@@ -143,8 +125,8 @@ func TestRecordCutoff_StoresKillerAndHistoryForQuietMove(t *testing.T) {
 	if !m.isKillerMove(move, ply) {
 		t.Errorf("quiet move not stored as killer at ply %d", ply)
 	}
-	if m.getHistoryScore(move) <= 0 {
-		t.Errorf("quiet move history not updated: %d", m.getHistoryScore(move))
+	if m.historyTable.GetHistoryScore(move) <= 0 {
+		t.Errorf("quiet move history not updated: %d", m.historyTable.GetHistoryScore(move))
 	}
 	if m.searchState.searchStats.TotalCutoffs != 1 {
 		t.Errorf("TotalCutoffs = %d, want 1", m.searchState.searchStats.TotalCutoffs)
@@ -175,11 +157,11 @@ func TestRecordCutoff_MalusesEarlierQuietMoves(t *testing.T) {
 
 	m.recordCutoff(hero, depth, ply, 2, stageTTHash, eval.EvaluationScore(50), list, 1)
 
-	if m.getHistoryScore(hero) <= 0 {
-		t.Errorf("cutoff move should earn a positive bonus, got %d", m.getHistoryScore(hero))
+	if m.historyTable.GetHistoryScore(hero) <= 0 {
+		t.Errorf("cutoff move should earn a positive bonus, got %d", m.historyTable.GetHistoryScore(hero))
 	}
-	if m.getHistoryScore(earlier) >= 0 {
-		t.Errorf("earlier quiet move should take a negative malus, got %d", m.getHistoryScore(earlier))
+	if m.historyTable.GetHistoryScore(earlier) >= 0 {
+		t.Errorf("earlier quiet move should take a negative malus, got %d", m.historyTable.GetHistoryScore(earlier))
 	}
 }
 
@@ -195,8 +177,8 @@ func TestRecordCutoff_SkipsKillerAndHistoryForCapture(t *testing.T) {
 	if m.isKillerMove(move, ply) {
 		t.Errorf("capture must not be stored as killer")
 	}
-	if m.getHistoryScore(move) != 0 {
-		t.Errorf("capture history should stay 0, got %d", m.getHistoryScore(move))
+	if m.historyTable.GetHistoryScore(move) != 0 {
+		t.Errorf("capture history should stay 0, got %d", m.historyTable.GetHistoryScore(move))
 	}
 	if m.searchState.searchStats.TotalCutoffs != 1 {
 		t.Errorf("TotalCutoffs = %d, want 1", m.searchState.searchStats.TotalCutoffs)
