@@ -18,7 +18,8 @@ type Prober struct {
 	attempted bool
 }
 
-// NewProber creates a Prober for one Polyglot file. The file is not read
+// NewProber creates a Prober for one Polyglot file, or for the embedded
+// book when file is Builtin. The file is not read
 // until the first Probe call that falls within the opening phase (see
 // BookMoveLimit); an empty path never attempts to load anything and Probe
 // always reports a miss.
@@ -64,8 +65,8 @@ func (p *Prober) ensureLoaded() {
 	}
 	p.attempted = true
 
-	pb := NewPolyglotBook()
-	if err := pb.LoadFromFile(p.file); err != nil {
+	pb, err := openBook(p.file)
+	if err != nil {
 		slog.Warn("failed to load opening book", "file", p.file, "error", err)
 		return
 	}
