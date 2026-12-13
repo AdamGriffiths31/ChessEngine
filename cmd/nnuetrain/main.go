@@ -220,9 +220,9 @@ func run(opts options, w io.Writer) error {
 			step++
 			adamStep(m, grads[0], adamM, adamV, lr, step, len(batch))
 		}
-		validLoss, labelErr := evaluate(m, data, valid, opts.threads)
-		fmt.Fprintf(w, "epoch %2d lr %.5f train %.6f valid %.6f float-model label error %.1f cp (%s)\n",
-			epoch, lr, trainLoss/float64(len(train)), validLoss, labelErr, time.Since(epochStart).Round(time.Second))
+		validLoss, labelErr, nearErr := evaluate(m, data, valid, opts.threads)
+		fmt.Fprintf(w, "epoch %2d lr %.5f train %.6f valid %.6f float-model label error %.1f cp (%.1f cp within %d) (%s)\n",
+			epoch, lr, trainLoss/float64(len(train)), validLoss, labelErr, nearErr, nearLevel, time.Since(epochStart).Round(time.Second))
 
 		ckpt := checkpoint{Epoch: epoch, Step: step, Positions: data.len(), Hidden: hidden,
 			Params: m.params(), AdamM: adamM.params(), AdamV: adamV.params()}
@@ -394,31 +394,48 @@ func adamStep(m, g, adamM, adamV *model, lr float64, step, batchSize int) {
 	}
 }
 
+// nearLevel bounds the labels counted in the near-level error: positions the
+// search scores within this many centipawns of level, as bench evalerr does.
+const nearLevel = 300
+
 // evaluate returns the mean squared loss against the training target and the
-// mean absolute error in centipawns against the search score label. The
+// mean absolute error in centipawns against the search score label, over all
+// positions and over those labelled within nearLevel of level. The
 // network output is the logit of sigmoid(score/nnue.Scale), so it reads as
 // centipawns once multiplied by nnue.Scale.
-func evaluate(m *model, data *dataset, positions []uint32, workers int) (loss, labelErrCP float64) {
+func evaluate(m *model, data *dataset, positions []uint32, workers int) (loss, labelErrCP, nearErrCP float64) {
 	labelErrs := make([]float64, workers)
+	nearErrs := make([]float64, workers)
+	nearCounts := make([]int, workers)
 	loss = parallelSum(positions, workers, func(w int, share []uint32) float64 {
 		var a activations
 		var buf []uint16
-		var sum, labelErr float64
+		var sum, labelErr, nearErr float64
+		nearCount := 0
 		for _, i := range share {
 			active, blackToMove, target, score := data.sample(i, &buf)
 			out := m.forward(active, blackToMove, &a)
 			d := float32(sigmoid(float64(out))) - target
 			sum += float64(d * d)
-			labelErr += math.Abs(float64(out)*nnue.Scale - score)
+			e := math.Abs(float64(out)*nnue.Scale - score)
+			labelErr += e
+			if math.Abs(score) < nearLevel {
+				nearErr += e
+				nearCount++
+			}
 		}
 		labelErrs[w] = labelErr
+		nearErrs[w], nearCounts[w] = nearErr, nearCount
 		return sum
 	})
-	for _, e := range labelErrs {
-		labelErrCP += e
+	nearN := 0
+	for w := range labelErrs {
+		labelErrCP += labelErrs[w]
+		nearErrCP += nearErrs[w]
+		nearN += nearCounts[w]
 	}
 	n := float64(max(len(positions), 1))
-	return loss / n, labelErrCP / n
+	return loss / n, labelErrCP / n, nearErrCP / float64(max(nearN, 1))
 }
 
 func quantize(m *model) *nnue.Network {
