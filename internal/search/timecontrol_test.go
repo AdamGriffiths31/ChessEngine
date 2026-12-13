@@ -1,6 +1,7 @@
 package search
 
 import (
+	"math"
 	"testing"
 	"time"
 
@@ -48,6 +49,19 @@ func TestSoftTimeScaleScoreDropGrows(t *testing.T) {
 	falling := softTimeScale(iterations(moves, []eval.EvaluationScore{50, 50, 30, 10, -20}))
 	if falling <= steady {
 		t.Errorf("falling-score scale %v should exceed steady %v", falling, steady)
+	}
+}
+
+func TestSoftTimeScaleSteadyScoreIsNeutral(t *testing.T) {
+	m := tcMove(0, 0)
+	moves := []board.Move{m, m, m, m, m}
+	stableOnly := softTimeScale(iterations(moves, []eval.EvaluationScore{50, 50, 50, 50, 50}))
+	if want := 1.20 - 0.04*4; math.Abs(stableOnly-want) > 1e-9 {
+		t.Errorf("steady-score scale = %v, want %v from move stability alone", stableOnly, want)
+	}
+	rising := softTimeScale(iterations(moves, []eval.EvaluationScore{50, 50, 70, 90, 120}))
+	if rising >= stableOnly {
+		t.Errorf("rising-score scale %v should be below steady %v", rising, stableOnly)
 	}
 }
 

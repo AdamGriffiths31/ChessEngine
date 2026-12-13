@@ -31,7 +31,7 @@ func softTimeScale(iters []Iteration) float64 {
 	stability := 1.20 - 0.04*float64(stable)
 
 	drop := float64(iters[n-4].Score - last.Score)
-	trend := min(max(0.05*drop, 0.75), 1.25)
+	trend := min(max(1+0.01*drop, 0.75), 1.25)
 
 	return stability * trend
 }
