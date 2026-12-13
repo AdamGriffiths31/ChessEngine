@@ -13,7 +13,7 @@ import (
 
 const (
 	startFEN       = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
-	performanceBin = "testdata/performance.bin"
+	performanceBin = "default.bin"
 )
 
 func startBoard(t testing.TB) *board.Board {

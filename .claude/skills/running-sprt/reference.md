@@ -48,7 +48,7 @@ Every run appends to `tools/results/sprt_history.md` (tracked) and `tools/result
 
 ## Opening book
 
-`bench sprt` passes `option.BookFile=<empty>`, so the book at `internal/book/testdata/performance.bin` is off during games. Builds without that option print a harmless `doesn't have option BookFile` warning and rely on running from their binary's directory, which is why built binaries stay outside the repo root.
+`bench sprt` passes `option.BookFile=<empty>`, so the book built into the binary (`internal/book/default.bin`) is off during games. Builds without that option print a harmless `doesn't have option BookFile` warning and rely on running from their binary's directory, which is why built binaries stay outside the repo root.
 
 ## Failure modes
 

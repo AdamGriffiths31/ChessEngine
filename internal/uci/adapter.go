@@ -67,6 +67,7 @@ func NewUCIEngine() *Engine {
 		session:       fmt.Sprintf("%d-%d", time.Now().Unix(), os.Getpid()),
 		uciLogEnabled: slog.Default().Enabled(context.Background(), slog.LevelDebug),
 		generator:     movegen.NewGenerator(),
+		bookFile:      book.Builtin,
 	}
 
 	return engine
@@ -74,8 +75,9 @@ func NewUCIEngine() *Engine {
 
 // SetBookFile configures the opening book path used to build the book prober.
 // The prober is constructed once, on the first "go" command that finds a
-// non-empty book file after a change of path (see probeBook). Passing an empty
-// path disables the opening book. The choice is logged at Info level.
+// non-empty book file after a change of path (see probeBook). The engine starts
+// on book.Builtin, the book embedded in the binary; passing an empty path
+// disables the opening book. The choice is logged at Info level.
 func (ue *Engine) SetBookFile(path string) {
 	ue.bookFile = path
 	ue.prober = nil
@@ -239,7 +241,7 @@ func (ue *Engine) handleUCI() string {
 		"option name Hash type spin default 128 min 1 max 1024",
 		"option name Move Overhead type spin default 50 min 0 max 5000",
 		"option name Ponder type check default false",
-		"option name BookFile type string default " + emptyOptionValue,
+		"option name BookFile type string default " + book.Builtin,
 		"option name EvalFile type string default " + emptyOptionValue,
 		"uciok",
 	}

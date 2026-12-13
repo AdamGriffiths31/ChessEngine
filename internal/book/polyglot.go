@@ -49,7 +49,10 @@ func (pb *PolyglotBook) LoadFromFile(filename string) error {
 	if err != nil {
 		return fmt.Errorf("failed to read book file: %w", err)
 	}
+	return pb.load(data)
+}
 
+func (pb *PolyglotBook) load(data []byte) error {
 	if len(data)%PolyglotEntrySize != 0 {
 		return ErrInvalidBookFile
 	}

@@ -11,8 +11,6 @@ import (
 	"github.com/AdamGriffiths31/ChessEngine/internal/uci"
 )
 
-const defaultBookPath = "internal/book/testdata/performance.bin"
-
 const envDebugLog = "CHESS_DEBUG_LOG"
 
 func debugLogDefault() string {
@@ -62,13 +60,6 @@ func run() error {
 	}
 
 	engine := uci.NewUCIEngine()
-
-	if _, err := os.Stat(defaultBookPath); err == nil {
-		engine.SetBookFile(defaultBookPath)
-	} else {
-		engine.SetBookFile("")
-	}
-
 	if err := engine.Run(os.Stdin, os.Stdout); err != nil {
 		return fmt.Errorf("UCI engine failed: %w", err)
 	}

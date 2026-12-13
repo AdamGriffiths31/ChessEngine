@@ -13,6 +13,9 @@ const (
 	mateInOneFEN  = "6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1"
 	ponderTimeout = 5 * time.Second
 	silenceWindow = 200 * time.Millisecond
+
+	// bookOff makes startpos searched rather than answered from the built-in book.
+	bookOff = "setoption name BookFile value " + emptyOptionValue
 )
 
 type ponderSession struct {
@@ -116,7 +119,7 @@ func TestPonder_MateHoldsBestMoveUntilPonderHit(t *testing.T) {
 
 func TestPonder_HitThinksOnItsOwnClock(t *testing.T) {
 	s := startPonderSession(t, NewUCIEngine())
-	s.send("position startpos", "go ponder wtime 60000 btime 60000")
+	s.send(bookOff, "position startpos", "go ponder wtime 60000 btime 60000")
 
 	s.expectNoBestMove()
 	time.Sleep(2 * time.Second)
@@ -177,7 +180,7 @@ func TestPonder_BestMoveNamesReplyOnlyWithOptionOn(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			s := startPonderSession(t, NewUCIEngine())
 			s.send(tc.setup...)
-			s.send("position startpos", "go depth 6")
+			s.send(bookOff, "position startpos", "go depth 6")
 			if fields := strings.Fields(s.expectBestMove()); len(fields) != tc.wantLen {
 				t.Errorf("bestmove fields = %v, want %d of them", fields, tc.wantLen)
 			}
@@ -186,12 +189,34 @@ func TestPonder_BestMoveNamesReplyOnlyWithOptionOn(t *testing.T) {
 	}
 }
 
-func TestPonder_MissLeavesBookTrackingUntouched(t *testing.T) {
-	const bookOption = "setoption name BookFile value ../book/testdata/performance.bin"
+func TestBookFile_DefaultsToBuiltinAndEmptyTurnsItOff(t *testing.T) {
+	tests := []struct {
+		name     string
+		setup    []string
+		wantBook bool
+	}{
+		{"default", nil, true},
+		{"empty", []string{"setoption name BookFile value " + emptyOptionValue}, false},
+		{"file", []string{"setoption name BookFile value ../book/default.bin"}, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			engine := NewUCIEngine()
+			s := startPonderSession(t, engine)
+			s.send(append(tt.setup, "position startpos", "go depth 1")...)
+			s.expectBestMove()
+			s.quit()
+			if engine.prevMoveFromBook != tt.wantBook {
+				t.Errorf("startpos played from book = %v, want %v", engine.prevMoveFromBook, tt.wantBook)
+			}
+		})
+	}
+}
 
+func TestPonder_MissLeavesBookTrackingUntouched(t *testing.T) {
 	played := NewUCIEngine()
 	s := startPonderSession(t, played)
-	s.send(bookOption, "position startpos", "go depth 1")
+	s.send("position startpos", "go depth 1")
 	s.expectBestMove()
 	s.quit()
 	if !played.prevMoveFromBook {
@@ -200,7 +225,7 @@ func TestPonder_MissLeavesBookTrackingUntouched(t *testing.T) {
 
 	missed := NewUCIEngine()
 	s = startPonderSession(t, missed)
-	s.send(bookOption, "position startpos", "go ponder wtime 60000 btime 60000")
+	s.send("position startpos", "go ponder wtime 60000 btime 60000")
 	s.expectNoBestMove()
 	s.send("stop")
 	s.expectBestMove()

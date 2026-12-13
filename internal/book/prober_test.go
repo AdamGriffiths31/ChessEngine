@@ -16,13 +16,14 @@ func TestProberProbe(t *testing.T) {
 	}{
 		{"no book file", "", startFEN, false},
 		{"opening move found", performanceBin, startFEN, true},
+		{"builtin book", Builtin, startFEN, true},
 		{"past the move limit", performanceBin, "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 11", false},
 		{"position not in the book", performanceBin, "8/8/8/4k3/8/8/4K3/8 w - - 0 1", false},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if tt.file != "" {
+			if tt.file != "" && tt.file != Builtin {
 				if _, err := os.Stat(tt.file); os.IsNotExist(err) {
 					t.Skipf("%s not found", tt.file)
 				}
