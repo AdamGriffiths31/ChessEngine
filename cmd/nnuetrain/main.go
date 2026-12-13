@@ -6,6 +6,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"math"
 	"math/rand/v2"
 	"os"
@@ -53,16 +54,19 @@ type dataset struct {
 
 func (d *dataset) len() int { return d.records.Len() }
 
-func (d *dataset) sample(i uint32, buf *[]uint16) (active []uint16, blackToMove bool, target float32) {
+// sample returns the position's features, the training target, and the search
+// score label in centipawns, all from the side to move's view.
+func (d *dataset) sample(i uint32, buf *[]uint16) (active []uint16, blackToMove bool, target float32, score float64) {
 	record := d.records.At(int(i))
-	score, result := float64(record.Score()), record.Result()
+	score = float64(record.Score())
+	result := record.Result()
 	blackToMove = record.BlackToMove()
 	if blackToMove {
 		score, result = -score, 1-result
 	}
 	target = float32((1-d.wdl)*sigmoid(score/nnue.Scale) + d.wdl*result)
 	*buf = record.AppendFeatures((*buf)[:0])
-	return *buf, blackToMove, target
+	return *buf, blackToMove, target, score
 }
 
 func shuffledIndexes(n int, rng *rand.Rand) []uint32 {
@@ -158,19 +162,19 @@ func main() {
 		opts.checkpoint = opts.out + ".ckpt"
 	}
 
-	if err := run(opts); err != nil {
+	if err := run(opts, os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, "nnuetrain:", err)
 		os.Exit(1)
 	}
 }
 
-func run(opts options) error {
+func run(opts options, w io.Writer) error {
 	start := time.Now()
 	data, err := load(opts.data, opts.wdl)
 	if err != nil {
 		return err
 	}
-	fmt.Printf("loaded %d positions in %s\n", data.len(), time.Since(start).Round(time.Second))
+	fmt.Fprintf(w, "loaded %d positions in %s\n", data.len(), time.Since(start).Round(time.Second))
 
 	rng := rand.New(rand.NewPCG(1, 2)) //nolint:gosec // fixed-seed shuffle of training rows, not a secret
 	order := shuffledIndexes(data.len(), rng)
@@ -190,7 +194,7 @@ func run(opts options) error {
 		ckpt, err := loadCheckpoint(opts.checkpoint)
 		switch {
 		case os.IsNotExist(err):
-			fmt.Printf("no checkpoint at %s; starting fresh\n", opts.checkpoint)
+			fmt.Fprintf(w, "no checkpoint at %s; starting fresh\n", opts.checkpoint)
 		case err != nil:
 			return err
 		default:
@@ -198,7 +202,7 @@ func run(opts options) error {
 				return err
 			}
 			step, firstEpoch = ckpt.Step, ckpt.Epoch+1
-			fmt.Printf("resuming after epoch %d from %s\n", ckpt.Epoch, opts.checkpoint)
+			fmt.Fprintf(w, "resuming after epoch %d from %s\n", ckpt.Epoch, opts.checkpoint)
 		}
 	}
 
@@ -216,9 +220,9 @@ func run(opts options) error {
 			step++
 			adamStep(m, grads[0], adamM, adamV, lr, step, len(batch))
 		}
-		validLoss := evaluateLoss(m, data, valid, opts.threads)
-		fmt.Printf("epoch %2d lr %.5f train %.6f valid %.6f (%s)\n",
-			epoch, lr, trainLoss/float64(len(train)), validLoss, time.Since(epochStart).Round(time.Second))
+		validLoss, labelErr := evaluate(m, data, valid, opts.threads)
+		fmt.Fprintf(w, "epoch %2d lr %.5f train %.6f valid %.6f float-model label error %.1f cp (%s)\n",
+			epoch, lr, trainLoss/float64(len(train)), validLoss, labelErr, time.Since(epochStart).Round(time.Second))
 
 		ckpt := checkpoint{Epoch: epoch, Step: step, Positions: data.len(), Hidden: hidden,
 			Params: m.params(), AdamM: adamM.params(), AdamV: adamV.params()}
@@ -238,8 +242,8 @@ func run(opts options) error {
 	if err := f.Close(); err != nil {
 		return err
 	}
-	fmt.Printf("wrote %s\n", opts.out)
-	verify(m, net, data)
+	fmt.Fprintf(w, "wrote %s\n", opts.out)
+	verify(w, m, net, data)
 	return nil
 }
 
@@ -328,7 +332,7 @@ func accumulateInto(grads []*model, m *model, data *dataset, batch []uint32) flo
 		var buf []uint16
 		var sum float64
 		for _, i := range share {
-			active, blackToMove, target := data.sample(i, &buf)
+			active, blackToMove, target, _ := data.sample(i, &buf)
 			sum += backward(m, g, active, blackToMove, target, &a)
 		}
 		return sum
@@ -390,20 +394,31 @@ func adamStep(m, g, adamM, adamV *model, lr float64, step, batchSize int) {
 	}
 }
 
-func evaluateLoss(m *model, data *dataset, positions []uint32, workers int) float64 {
-	loss := parallelSum(positions, workers, func(_ int, share []uint32) float64 {
+// evaluate returns the mean squared loss against the training target and the
+// mean absolute error in centipawns against the search score label. The
+// network output is the logit of sigmoid(score/nnue.Scale), so it reads as
+// centipawns once multiplied by nnue.Scale.
+func evaluate(m *model, data *dataset, positions []uint32, workers int) (loss, labelErrCP float64) {
+	labelErrs := make([]float64, workers)
+	loss = parallelSum(positions, workers, func(w int, share []uint32) float64 {
 		var a activations
 		var buf []uint16
-		var sum float64
+		var sum, labelErr float64
 		for _, i := range share {
-			active, blackToMove, target := data.sample(i, &buf)
-			pred := float32(sigmoid(float64(m.forward(active, blackToMove, &a))))
-			d := pred - target
+			active, blackToMove, target, score := data.sample(i, &buf)
+			out := m.forward(active, blackToMove, &a)
+			d := float32(sigmoid(float64(out))) - target
 			sum += float64(d * d)
+			labelErr += math.Abs(float64(out)*nnue.Scale - score)
 		}
+		labelErrs[w] = labelErr
 		return sum
 	})
-	return loss / float64(max(len(positions), 1))
+	for _, e := range labelErrs {
+		labelErrCP += e
+	}
+	n := float64(max(len(positions), 1))
+	return loss / n, labelErrCP / n
 }
 
 func quantize(m *model) *nnue.Network {
@@ -421,7 +436,7 @@ func quantize(m *model) *nnue.Network {
 	return n
 }
 
-func verify(m *model, net *nnue.Network, data *dataset) {
+func verify(w io.Writer, m *model, net *nnue.Network, data *dataset) {
 	evaluator := nnue.NewEvaluator(net)
 	rounded := dequantize(net)
 	var a activations
@@ -431,7 +446,7 @@ func verify(m *model, net *nnue.Network, data *dataset) {
 	for i := range count {
 		record := data.records.At(i)
 		b := record.Board()
-		active, blackToMove, _ := data.sample(uint32(i), &buf)
+		active, blackToMove, _, _ := data.sample(uint32(i), &buf)
 		floatCP := whiteCP(m.forward(active, blackToMove, &a), blackToMove)
 		roundedCP := whiteCP(rounded.forward(active, blackToMove, &a), blackToMove)
 		engineCP := float64(evaluator.Evaluate(b))
@@ -440,7 +455,7 @@ func verify(m *model, net *nnue.Network, data *dataset) {
 		maxDiff = max(maxDiff, diff)
 		sumImpl += math.Abs(roundedCP - engineCP)
 	}
-	fmt.Printf("verify: %d positions, mean |float - engine| %.2f cp (max %.2f), mean |dequantized float - engine| %.2f cp\n",
+	fmt.Fprintf(w, "verify: %d positions, mean |float - engine| %.2f cp (max %.2f), mean |dequantized float - engine| %.2f cp\n",
 		count, sumDiff/float64(count), maxDiff, sumImpl/float64(count))
 }
 
