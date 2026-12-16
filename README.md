@@ -49,7 +49,7 @@ Current bullet rating: about 2487 (November 2026).
 
 ### Position evaluation
 
-- NNUE built into the binary, with 768 inputs, a 128-neuron hidden layer for each side and SCReLU activation
+- NNUE built into the binary, with 768 inputs, a 256-neuron hidden layer for each side and SCReLU activation
 - An accumulator that adds and subtracts only the pieces that changed since the last evaluation
 - SIMD kernels for the hidden layer and output, compiled when `GOEXPERIMENT=simd` is set. On amd64 they run only when the CPU has AVX2; otherwise the scalar kernels are used
 - The hand-written evaluation as a fallback, selected with the UCI option `EvalFile=hce`
