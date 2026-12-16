@@ -11,6 +11,7 @@ import (
 const middlegameFEN = "r1bq1rk1/pp2bppp/2n1pn2/3p4/3P4/2NBPN2/PP3PPP/R2QK2R w KQ - 0 9"
 
 func TestFindBestMove_MaxNodesStopsTheSearch(t *testing.T) {
+	t.Parallel()
 	const maxNodes = 20000
 	m := NewMinimaxEngine()
 	m.SetTranspositionTableSize(16)

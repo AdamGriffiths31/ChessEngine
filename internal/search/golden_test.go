@@ -59,6 +59,7 @@ var goldenTestFENs = []string{
 }
 
 func TestSearchGolden(t *testing.T) {
+	t.Parallel()
 	engine := NewMinimaxEngine()
 	engine.SetEvaluator(eval.NewEvaluator())
 	engine.SetTranspositionTableSize(64)

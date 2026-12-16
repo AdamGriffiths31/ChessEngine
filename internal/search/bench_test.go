@@ -3,6 +3,7 @@ package search
 import "testing"
 
 func TestRunBenchDeterministic(t *testing.T) {
+	t.Parallel()
 	const depth = 4
 	first, err := RunBench(depth)
 	if err != nil {

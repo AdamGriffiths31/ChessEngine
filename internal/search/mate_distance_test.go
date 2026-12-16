@@ -11,6 +11,7 @@ import (
 )
 
 func TestMateScoreMatchesPVLength(t *testing.T) {
+	t.Parallel()
 	fens := []string{
 		"6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1",
 		"2R5/6K1/8/8/8/3R4/8/6k1 w - - 0 1",
@@ -57,6 +58,7 @@ func TestMateScoreMatchesPVLength(t *testing.T) {
 }
 
 func TestMateDistancePruningStopsAtShortestMate(t *testing.T) {
+	t.Parallel()
 	const (
 		fen      = "8/p4P1K/rb1N2Bp/p3P3/N3R1P1/1P1k1P2/1Pbrnp2/2R2Q2 w - - 0 1"
 		maxNodes = 1_000_000

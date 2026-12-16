@@ -32,6 +32,7 @@ func TestInsufficientMaterialScoresDraw(t *testing.T) {
 }
 
 func TestSufficientMaterialNotDraw(t *testing.T) {
+	t.Parallel()
 	cases := map[string]string{
 		"KRvK":  "8/8/4k3/8/8/4K3/8/R7 w - - 0 1",
 		"KPvK":  "8/8/4k3/8/8/4K3/4P3/8 w - - 0 1",

@@ -11,6 +11,7 @@ import (
 )
 
 func TestCancellationResponsiveness(t *testing.T) {
+	t.Parallel()
 	engine := NewMinimaxEngine()
 	engine.SetTranspositionTableSize(64)
 
@@ -48,6 +49,7 @@ func (c *cancelAfterEvals) Evaluate(b *board.Board) eval.EvaluationScore {
 }
 
 func TestInterruptedIterationKeepsFinishedRootMove(t *testing.T) {
+	t.Parallel()
 	const fen = "8/p4P1K/rb1N2Bp/p3P3/N3R1P1/1P1k1P2/1Pbrnp2/2R2Q2 w - - 0 1"
 
 	for evals := 20_000; evals <= 200_000; evals += 5_000 {
