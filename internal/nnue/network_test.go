@@ -3,6 +3,7 @@ package nnue
 import (
 	"bytes"
 	"math/rand/v2"
+	"strings"
 	"testing"
 
 	"github.com/AdamGriffiths31/ChessEngine/internal/movegen"
@@ -49,6 +50,15 @@ func TestRead_RejectsOutputWeightsTheSIMDMultiplyCannotHold(t *testing.T) {
 	}
 	if _, err := Read(&buf); err == nil {
 		t.Error("Read accepted an output weight of 128, outside ±127")
+	}
+}
+
+func TestRead_RejectsANetworkOfAnotherWidth(t *testing.T) {
+	file := append([]byte(magic), 128, 0, 0, 0)
+	file = append(file, make([]byte, (Inputs+3)*128*2+4)...)
+	_, err := Read(bytes.NewReader(file))
+	if err == nil || !strings.Contains(err.Error(), "network has 128 hidden units") {
+		t.Errorf("Read of a 128-wide network returned %v, want the hidden-width header error", err)
 	}
 }
 

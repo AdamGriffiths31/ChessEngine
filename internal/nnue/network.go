@@ -19,7 +19,7 @@ const (
 	// Inputs is one input per (piece, square) from one side's view.
 	Inputs = 768
 	// Hidden is the width of each side's hidden layer.
-	Hidden = 128
+	Hidden = 256
 
 	// QA scales the hidden layer: activations are clamped to [0, QA].
 	QA = 255
