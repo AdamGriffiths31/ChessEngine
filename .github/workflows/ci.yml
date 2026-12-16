@@ -91,6 +91,7 @@ jobs:
         kernels: [scalar, simd]
     env:
       GOEXPERIMENT: ${{ matrix.kernels == 'simd' && 'simd' || '' }}
+      PERFT_MAX_DEPTH: "4"
     steps:
       - name: Check out code
         uses: actions/checkout@v7

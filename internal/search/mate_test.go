@@ -128,6 +128,7 @@ var mateCases = []mateCase{
 }
 
 func TestFindBestMove_MateInN(t *testing.T) {
+	t.Parallel()
 	for _, tc := range mateCases {
 
 		t.Run(tc.name, func(t *testing.T) {
