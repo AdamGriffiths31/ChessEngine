@@ -250,15 +250,18 @@ go test -run TestPerft ./internal/movegen
 
 ### Evaluation
 
-The built-in network evaluates by default. Each side's 128-value accumulator sums the weight columns for its pieces
+The built-in network evaluates by default. Each side's 256-value accumulator sums the weight columns for its pieces
 from that side's point of view, and the output layer applies SCReLU to both accumulators. The trainer quantizes the
-weights to int16, with a scale of 255 for the hidden layer and 256 for the output. Each network trained on more
-self-play data than the one before:
+weights to int16, with a scale of 255 for the hidden layer and 256 for the output. Each network beat the one before
+it:
 
 | Network | Training positions | SPRT result |
 |---------|--------------------|-------------|
 | net3 | 60M | +191.9 Elo vs net2 |
-| net5 (built in) | 120M | +97.6 Elo vs net3 |
+| net5 | 120M | +97.6 Elo vs net3 |
+| net6, 256 wide | 120M | +24.4 Elo vs net5 |
+| net7 | 120M new, played by net6 | +48.8 Elo vs net6 |
+| net8 (built in) | 240M, both 120M sets | +38.1 Elo vs net7 |
 
 `EvalFile=hce` selects the hand-written evaluation, which scores these terms:
 
