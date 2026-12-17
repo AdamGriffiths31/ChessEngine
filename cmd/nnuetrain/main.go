@@ -395,7 +395,7 @@ func adamStep(m, g, adamM, adamV *model, lr float64, step, batchSize int) {
 }
 
 // nearLevel bounds the labels counted in the near-level error: positions the
-// search scores within this many centipawns of level, as bench evalerr does.
+// search scores within this many centipawns of level.
 const nearLevel = 300
 
 // evaluate returns the mean squared loss against the training target and the

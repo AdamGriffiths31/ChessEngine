@@ -32,7 +32,7 @@ func NewEvaluator() *StandardEvaluator {
 	return &StandardEvaluator{}
 }
 
-// Evaluate returns the evaluation from White's perspective using lazy evaluation with early cutoffs.
+// Evaluate returns the evaluation from White's perspective.
 // Positive values favor White, negative values favor Black.
 func (e *StandardEvaluator) Evaluate(b *board.Board) EvaluationScore {
 	if b == nil {

@@ -26,10 +26,9 @@ type State struct {
 	pv     *pvTable
 }
 
-// MinimaxEngine implements negamax search with alpha-beta pruning, transposition table,
-// history heuristic, null move pruning, and SEE-based move ordering. Opening book probing
-// is not part of this engine; callers (internal/uci) consult
-// internal/book.Prober before invoking FindBestMove.
+// MinimaxEngine implements negamax search. Opening book probing is not part of
+// this engine; callers (internal/uci) consult internal/book.Prober before
+// invoking FindBestMove.
 type MinimaxEngine struct {
 	evaluator          eval.Evaluator
 	generator          *movegen.Generator

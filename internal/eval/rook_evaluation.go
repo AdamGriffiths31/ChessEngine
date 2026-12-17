@@ -13,12 +13,12 @@ const (
 
 	// RookOn7thBonus awards rooks on opponent's 7th rank (attacking position)
 	RookOn7thBonus = 25
-
-	// RooksConnectedBonus awards rooks protecting each other on same rank/file
-	RooksConnectedBonus = 8
 )
 
-const seventhRank = 6
+const (
+	seventhRank         = 6
+	rooksConnectedBonus = 8
+)
 
 func evaluateRooks(b *board.Board, whiteArea, blackArea board.Bitboard) int {
 	return evaluateRooksForColor(b, b.GetPieceBitboard(board.WhiteRook), whiteArea, true) -
@@ -76,7 +76,7 @@ func evaluateFileControl(file int, ownPawns, allPawns board.Bitboard) int {
 
 func evaluateRookConnection(firstSquare, secondSquare int) int {
 	if firstSquare/8 == secondSquare/8 || firstSquare%8 == secondSquare%8 {
-		return RooksConnectedBonus
+		return rooksConnectedBonus
 	}
 
 	return 0
