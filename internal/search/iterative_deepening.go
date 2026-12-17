@@ -197,6 +197,7 @@ func (m *MinimaxEngine) searchRootMoves(ctx context.Context, rs *rootSearch, dep
 		}
 
 		m.addHistory(b.GetHash())
+		m.setPlyMove(0, move)
 
 		pv.clearPly(1)
 

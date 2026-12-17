@@ -21,6 +21,9 @@ type State struct {
 
 	staticEvalStack [MaxKillerDepth]eval.EvaluationScore
 
+	// moveKeys holds the continuation key of the move played at each ply.
+	moveKeys [MaxKillerDepth]int16
+
 	board  *board.Board
 	config Config
 	pv     *pvTable
@@ -35,6 +38,7 @@ type MinimaxEngine struct {
 	transpositionTable *TranspositionTable
 	zobrist            *book.ZobristHash
 	historyTable       *HistoryTable
+	contHistory        *ContinuationHistory
 	seeCalculator      *eval.SEECalculator
 	searchState        State
 
@@ -50,6 +54,7 @@ func NewMinimaxEngine() *MinimaxEngine {
 		generator:     movegen.NewGenerator(),
 		zobrist:       book.GetPolyglotHash(),
 		historyTable:  NewHistoryTable(),
+		contHistory:   NewContinuationHistory(),
 		seeCalculator: eval.NewSEECalculator(),
 	}
 
@@ -103,6 +108,7 @@ func (m *MinimaxEngine) FindBestMove(ctx context.Context, b *board.Board, player
 	}
 
 	m.historyTable.Age()
+	m.contHistory.Age()
 
 	return m.runIterativeDeepening(ctx, b, player, config, startTime)
 }
@@ -141,4 +147,5 @@ func (m *MinimaxEngine) ClearSearchState() {
 		m.transpositionTable.Clear()
 	}
 	m.historyTable.Clear()
+	m.contHistory.Clear()
 }

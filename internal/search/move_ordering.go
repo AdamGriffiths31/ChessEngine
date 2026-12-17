@@ -94,7 +94,7 @@ func (m *MinimaxEngine) scoreMoves(b *board.Board, moveList *movegen.MoveList, p
 			}
 
 			if move.IsQuiet() {
-				score += int(m.historyTable.GetHistoryScore(move)) * historyScoreScale
+				score += int(m.quietHistory(move, ply)) * historyScoreScale / 2
 			}
 		}
 

@@ -210,6 +210,7 @@ func (m *MinimaxEngine) searchMoves(ctx context.Context, n *nodeInfo, hash uint6
 		}
 
 		m.addHistory(b.GetHash())
+		m.setPlyMove(n.ply, move)
 
 		legalMoveCount++
 		if n.collectPV {
@@ -411,6 +412,7 @@ func (m *MinimaxEngine) tryNullMove(ctx context.Context, b *board.Board, player 
 	m.searchState.searchStats.NullMoves++
 
 	nullUndo := b.MakeNullMove()
+	m.setPlyNullMove(ply)
 
 	nullScore := -m.negamax(ctx, oppositePlayer(player), depth-1-nullReduction, -beta, -beta+1, ply+1, false)
 
@@ -477,6 +479,7 @@ func (m *MinimaxEngine) recordCutoff(move board.Move, depth, ply, legalMoveCount
 	if !move.IsCapture {
 		m.storeKiller(move, ply)
 		m.historyTable.Bonus(move, depth)
+		m.updateContinuation(move, ply, int32(depth*depth))
 	}
 	for j := range triedIndex {
 		earlier := &moveList.Moves[j]
@@ -484,6 +487,7 @@ func (m *MinimaxEngine) recordCutoff(move board.Move, depth, ply, legalMoveCount
 			continue
 		}
 		m.historyTable.Malus(*earlier, depth)
+		m.updateContinuation(*earlier, ply, -int32(depth*depth))
 	}
 
 	if m.transpositionTable != nil && !m.searchState.searchCancelled {

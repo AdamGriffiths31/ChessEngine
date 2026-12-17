@@ -51,29 +51,40 @@ func (c *cancelAfterEvals) Evaluate(b *board.Board) eval.EvaluationScore {
 func TestInterruptedIterationKeepsFinishedRootMove(t *testing.T) {
 	t.Parallel()
 	const fen = "8/p4P1K/rb1N2Bp/p3P3/N3R1P1/1P1k1P2/1Pbrnp2/2R2Q2 w - - 0 1"
-
-	for evals := 20_000; evals <= 200_000; evals += 5_000 {
+	search := func(evals int) (engine *MinimaxEngine, b *board.Board, result Result, iterationMate bool) {
 		ctx, cancel := context.WithCancel(context.Background())
-		engine := NewMinimaxEngine()
+		defer cancel()
+		engine = NewMinimaxEngine()
 		engine.SetTranspositionTableSize(64)
 		engine.SetEvaluator(&cancelAfterEvals{Evaluator: eval.NewEvaluator(), remaining: evals, cancel: cancel})
-
-		b := testutil.MustFromFEN(t, fen)
-		player := playerFromSide(b.GetSideToMove())
-		result := engine.FindBestMove(ctx, b, player, Config{MaxDepth: 99})
-		cancel()
-
+		b = testutil.MustFromFEN(t, fen)
+		result = engine.FindBestMove(ctx, b, playerFromSide(b.GetSideToMove()), Config{MaxDepth: 99})
 		iterations := result.Stats.Iterations
-		if len(iterations) == 0 || iterations[len(iterations)-1].Score >= eval.MateScore-MateDistanceThreshold {
+		iterationMate = len(iterations) > 0 && iterations[len(iterations)-1].Score >= eval.MateScore-MateDistanceThreshold
+		return engine, b, result, iterationMate
+	}
+
+	// The window where a finished root move has proven mate but its iteration
+	// has not completed is narrow, and where it falls moves whenever move
+	// ordering changes. Step coarsely until a completed iteration proves the
+	// mate, then step finely through the last coarse gap.
+	const coarse, fine = 5_000, 50
+	for evals := 20_000; evals <= 200_000; evals += coarse {
+		if _, _, _, iterationMate := search(evals); !iterationMate {
 			continue
 		}
-		if result.Score >= eval.MateScore-MateDistanceThreshold {
-			assertLegalMove(t, engine, b, player, result.BestMove)
+		for e := max(evals-coarse, 1); e < evals; e += fine {
+			engine, b, result, iterationMate := search(e)
+			if iterationMate || result.Score < eval.MateScore-MateDistanceThreshold {
+				continue
+			}
+			assertLegalMove(t, engine, b, playerFromSide(b.GetSideToMove()), result.BestMove)
 			if pv := result.Stats.PrincipalVariation; len(pv) == 0 || pv[0] != result.BestMove {
 				t.Errorf("PV %v does not start with best move %s", pv, moveString(result.BestMove))
 			}
 			return
 		}
+		break
 	}
 	t.Fatal("no interruption point reported the mate proven by a finished root move")
 }
