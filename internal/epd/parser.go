@@ -2,6 +2,7 @@
 package epd
 
 import (
+	"errors"
 	"fmt"
 	"regexp"
 	"strconv"
@@ -9,6 +10,9 @@ import (
 
 	"github.com/AdamGriffiths31/ChessEngine/internal/board"
 )
+
+// ErrEmptyOrComment is returned for a blank or '#' comment line.
+var ErrEmptyOrComment = errors.New("empty or comment line")
 
 // MoveScore represents a move and its point value
 type MoveScore struct {
@@ -30,7 +34,7 @@ type Position struct {
 func ParseEPD(epdLine string) (*Position, error) {
 	epdLine = strings.TrimSpace(epdLine)
 	if epdLine == "" || strings.HasPrefix(epdLine, "#") {
-		return nil, fmt.Errorf("empty or comment line")
+		return nil, ErrEmptyOrComment
 	}
 
 	// EPD format can be:
@@ -129,10 +133,10 @@ func ParseEPDFile(content string) ([]*Position, error) {
 	for lineNum, line := range lines {
 		position, err := ParseEPD(line)
 		if err != nil {
-			if !strings.Contains(err.Error(), "empty or comment line") {
-				return nil, fmt.Errorf("error parsing line %d: %w", lineNum+1, err)
+			if errors.Is(err, ErrEmptyOrComment) {
+				continue
 			}
-			continue
+			return nil, fmt.Errorf("error parsing line %d: %w", lineNum+1, err)
 		}
 		positions = append(positions, position)
 	}
@@ -140,12 +144,13 @@ func ParseEPDFile(content string) ([]*Position, error) {
 	return positions, nil
 }
 
+var moveScorePattern = regexp.MustCompile(`([A-Za-z0-9+=-]+)=(\d+)`)
+
 // parseMoveScores parses move scores from STS c0 comments like "Ba7=10, Qf6+=3, a5=3, h5=5"
 func parseMoveScores(comment string) []MoveScore {
 	var moveScores []MoveScore
 
-	re := regexp.MustCompile(`([A-Za-z0-9+=-]+)=(\d+)`)
-	matches := re.FindAllStringSubmatch(comment, -1)
+	matches := moveScorePattern.FindAllStringSubmatch(comment, -1)
 
 	for _, match := range matches {
 		if len(match) >= 3 {

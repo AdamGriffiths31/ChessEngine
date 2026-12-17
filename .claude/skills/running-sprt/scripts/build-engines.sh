@@ -15,9 +15,9 @@ dev_ref=${3:-}
 repo=$(git rev-parse --show-toplevel)
 
 build_tree() {
-	# Go 1.27 has the archsimd API these kernels call. Pin it so a tree whose
-	# go.mod still says 1.26, including current main, is built with the same
-	# toolchain as dev. Both binaries take the SIMD path.
+	# Go 1.27 has the archsimd API these kernels call. Pin it so an older
+	# base ref whose go.mod still says 1.26 is built with the same toolchain
+	# as dev. Both binaries take the SIMD path.
 	GOTOOLCHAIN=go1.27.0+auto GOEXPERIMENT=simd go -C "$1" build -trimpath -buildvcs=false -o "$scratch/$2-uci.exe" ./cmd/uci
 }
 

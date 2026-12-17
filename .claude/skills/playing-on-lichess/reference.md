@@ -14,7 +14,6 @@ lichess-bot has no game limit. `play-games.ps1` counts new files in `<lichess-bo
 
 | Setting | Value | Meaning |
 |---------|-------|---------|
-| `engine.working_dir` | this repo's path | The opening book loads relative to it |
 | `engine.uci_options` | `Hash: 128` | Transposition table size in MB |
 | `engine.ponder` | `true` | Thinks on the opponent's time. Needs a free CPU core. Each engine log record has a `ponder` field of `hit`, `miss` or `none` |
 | `challenge.modes` | see `config.yml` | Modes accepted from incoming challenges |
@@ -47,7 +46,6 @@ The engine log has one JSON record per move. See the header of `tools/lichess/re
 | `LICHESS_TOKEN not found` | `.env` is missing the line, or it is misspelled |
 | `FileNotFoundError: './config.yml'` | Started from the wrong directory. `run.ps1` changes into `-BotDir`, so use it |
 | `... is not a bot account` | The token belongs to an account that is not a bot account |
-| No book moves | `engine.working_dir` does not point at this repo |
 | `... played 100 games against other bots today` | That is the opponent's daily limit, so the bot picks someone else |
 | Opponents far too strong | Narrow the rating band, keeping `opponent_rating_difference: null` |
 

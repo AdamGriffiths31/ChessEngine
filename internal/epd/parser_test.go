@@ -1,6 +1,7 @@
 package epd
 
 import (
+	"errors"
 	"reflect"
 	"testing"
 )
@@ -11,6 +12,7 @@ func TestParseEPD(t *testing.T) {
 		name       string
 		line       string
 		wantErr    bool
+		wantSkip   bool
 		wantBest   string
 		wantAvoid  string
 		wantID     string
@@ -24,8 +26,8 @@ func TestParseEPD(t *testing.T) {
 			wantBest: "e4", wantAvoid: "Kd2", wantID: "STS(v2.2) Open Files.001",
 			wantScores: []MoveScore{{"e4", 10}, {"Kf2", 7}, {"e3", 3}},
 		},
-		{name: "empty line", line: "", wantErr: true},
-		{name: "comment line", line: "# This is a comment", wantErr: true},
+		{name: "empty line", line: "", wantErr: true, wantSkip: true},
+		{name: "comment line", line: "# This is a comment", wantErr: true, wantSkip: true},
 		{name: "invalid FEN", line: "invalid_fen w - - 0 1 bm Nf3", wantErr: true},
 	}
 
@@ -35,6 +37,9 @@ func TestParseEPD(t *testing.T) {
 			if tt.wantErr {
 				if err == nil {
 					t.Fatal("ParseEPD succeeded, want an error")
+				}
+				if tt.wantSkip != errors.Is(err, ErrEmptyOrComment) {
+					t.Fatalf("errors.Is(err, ErrEmptyOrComment) = %v, want %v (%v)", errors.Is(err, ErrEmptyOrComment), tt.wantSkip, err)
 				}
 				return
 			}

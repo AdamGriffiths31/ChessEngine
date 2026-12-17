@@ -67,6 +67,7 @@ docs/*
 !.github/workflows/
 !.github/workflows/*.yml
 !.github/workflows/*.yaml
+!tools/lichess/config.yml
 
 # Coverage report output
 coverage/
