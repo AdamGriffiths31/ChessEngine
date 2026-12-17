@@ -11,10 +11,9 @@ type Bitboard uint64
 // BitboardColor represents the color for bitboard operations
 type BitboardColor int
 
+// Bitboard colors for attack and occupancy queries.
 const (
-	// BitboardWhite represents white pieces in bitboard operations
 	BitboardWhite BitboardColor = iota
-	// BitboardBlack represents black pieces in bitboard operations
 	BitboardBlack
 )
 
@@ -94,11 +93,6 @@ func (b Bitboard) SetBit(square int) Bitboard {
 // ClearBit clears the bit at the given square
 func (b Bitboard) ClearBit(square int) Bitboard {
 	return b &^ (1 << square)
-}
-
-// ToggleBit toggles the bit at the given square
-func (b Bitboard) ToggleBit(square int) Bitboard {
-	return b ^ (1 << square)
 }
 
 // HasBit returns true if the bit at the given square is set
