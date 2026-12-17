@@ -95,7 +95,7 @@ func TestPolyglotBook_LoadFromFile(t *testing.T) {
 			t.Skipf("%s not found", performanceBin)
 		}
 		if got := len(loadBook(t, performanceBin).entries); got == 0 {
-			t.Error("performance.bin loaded with no entries")
+			t.Errorf("%s loaded with no entries", performanceBin)
 		}
 	})
 }

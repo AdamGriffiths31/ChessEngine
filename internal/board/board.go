@@ -66,13 +66,6 @@ func (s Square) Index() int {
 	return FileRankToSquare(int(s.File), int(s.Rank))
 }
 
-// EvalState stores incremental evaluation scores for undo operations.
-type EvalState struct {
-	MaterialScore int
-	PSTScore      int
-	PSTScoreEG    int
-}
-
 // Board represents a chess board with piece positions and game state
 type Board struct {
 	castlingRights  CastlingRights
@@ -91,13 +84,11 @@ type Board struct {
 	AllPieces   Bitboard
 
 	currentHash uint64
-	hashHistory []uint64
 	hashUpdater HashUpdater
 
 	materialScore int
 	pstScore      int
 	pstScoreEG    int
-	evalHistory   []EvalState
 }
 
 // LightSquares and DarkSquares are the masks of each square color.
@@ -140,12 +131,10 @@ func NewBoard() *Board {
 	}
 
 	board.currentHash = 0
-	board.hashHistory = make([]uint64, 0)
 
 	board.materialScore = 0
 	board.pstScore = 0
 	board.pstScoreEG = 0
-	board.evalHistory = make([]EvalState, 0)
 
 	return board
 }
@@ -165,19 +154,6 @@ func (b *Board) UpdateHash(delta uint64) {
 	b.currentHash ^= delta
 }
 
-// PushHash saves the current hash to history for unmake operations
-func (b *Board) PushHash() {
-	b.hashHistory = append(b.hashHistory, b.currentHash)
-}
-
-// PopHash restores the hash from history during unmake operations
-func (b *Board) PopHash() {
-	if len(b.hashHistory) > 0 {
-		b.currentHash = b.hashHistory[len(b.hashHistory)-1]
-		b.hashHistory = b.hashHistory[:len(b.hashHistory)-1]
-	}
-}
-
 // GetMaterialScore returns the current incrementally maintained material score.
 // This value is updated automatically by SetPiece and represents the sum of all
 // piece values from White's perspective (positive for White, negative for Black).
@@ -187,8 +163,6 @@ func (b *Board) GetMaterialScore() int {
 
 // GetPSTScore returns the current incrementally maintained middlegame
 // piece-square table score.
-// This value is updated automatically by SetPiece and represents the sum of all
-// positional bonuses from White's perspective.
 func (b *Board) GetPSTScore() int {
 	return b.pstScore
 }
@@ -197,28 +171,6 @@ func (b *Board) GetPSTScore() int {
 // with the middlegame score.
 func (b *Board) GetPSTScoreEndgame() int {
 	return b.pstScoreEG
-}
-
-// PushEvalState saves current evaluation state to history for later restoration.
-// This should be called before making a move to enable proper unmake operations.
-func (b *Board) PushEvalState() {
-	b.evalHistory = append(b.evalHistory, EvalState{
-		MaterialScore: b.materialScore,
-		PSTScore:      b.pstScore,
-		PSTScoreEG:    b.pstScoreEG,
-	})
-}
-
-// PopEvalState restores evaluation state from history during move unmake.
-// This reverts the evaluation scores to their state before the last PushEvalState call.
-func (b *Board) PopEvalState() {
-	if len(b.evalHistory) > 0 {
-		state := b.evalHistory[len(b.evalHistory)-1]
-		b.materialScore = state.MaterialScore
-		b.pstScore = state.PSTScore
-		b.pstScoreEG = state.PSTScoreEG
-		b.evalHistory = b.evalHistory[:len(b.evalHistory)-1]
-	}
 }
 
 func (b *Board) updateEvalScoresForPiece(square int, oldPiece, newPiece Piece) {
@@ -482,7 +434,7 @@ func (b *Board) placePiece(square int, oldPiece, piece Piece) {
 }
 
 // restorePiece places a piece without updating the eval scores, for unmake,
-// which restores them from history.
+// which restores them from the undo record.
 func (b *Board) restorePiece(s Square, piece Piece) {
 	square := s.Index()
 	b.placePiece(square, b.Mailbox[square], piece)

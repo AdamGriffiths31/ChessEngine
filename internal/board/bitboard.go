@@ -96,11 +96,6 @@ func (b Bitboard) ClearBit(square int) Bitboard {
 	return b &^ (1 << square)
 }
 
-// ToggleBit toggles the bit at the given square
-func (b Bitboard) ToggleBit(square int) Bitboard {
-	return b ^ (1 << square)
-}
-
 // HasBit returns true if the bit at the given square is set
 func (b Bitboard) HasBit(square int) bool {
 	return (b & (1 << square)) != 0

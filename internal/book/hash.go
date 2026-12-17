@@ -32,7 +32,6 @@ func GetPolyglotHash() *ZobristHash {
 }
 
 // HashPosition generates a Zobrist hash for the given board position
-// Compatible with standard Polyglot opening book format
 func (zh *ZobristHash) HashPosition(b *board.Board) uint64 {
 	var hash uint64
 

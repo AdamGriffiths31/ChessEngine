@@ -169,7 +169,7 @@ func boardsEqual(pre, post *board.Board) (bool, string) {
 	}
 
 	if len(diffs) == 0 {
-		diffs = append(diffs, "no publicly-observable difference found via accessors; mismatch is in an unexported bookkeeping field (e.g. hash/eval history stack depth or hashUpdater reference)")
+		diffs = append(diffs, "no publicly-observable difference found via accessors; mismatch is in an unexported bookkeeping field (e.g. hashUpdater reference)")
 	}
 
 	return false, strings.Join(diffs, "; ")

@@ -8,10 +8,6 @@ import (
 
 // Prober loads one Polyglot book lazily and applies the opening-phase
 // move-number gate.
-//
-// A Prober is constructed once per book file and reused across moves: the
-// book is loaded from disk at most once (on the first Probe call within the
-// opening phase), and a load failure is logged once and never retried.
 type Prober struct {
 	file      string
 	book      *PolyglotBook

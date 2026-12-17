@@ -68,18 +68,9 @@ type MoveUndo struct {
 	FullMoveNumber  int
 	BlackToMove     bool
 	Hash            uint64
-}
-
-// NullMove represents a "pass turn" move used for null move pruning
-var NullMove = Move{
-	From:        Square{File: -1, Rank: -1},
-	To:          Square{File: -1, Rank: -1},
-	Piece:       Empty,
-	Captured:    Empty,
-	Promotion:   Empty,
-	IsCapture:   false,
-	IsCastling:  false,
-	IsEnPassant: false,
+	MaterialScore   int
+	PSTScore        int
+	PSTScoreEG      int
 }
 
 func (s Square) String() string {
@@ -109,11 +100,10 @@ func (b *Board) MakeMoveWithUndo(move Move) (MoveUndo, error) {
 		FullMoveNumber:  b.fullMoveNumber,
 		BlackToMove:     b.blackToMove,
 		Hash:            b.GetHash(),
+		MaterialScore:   b.materialScore,
+		PSTScore:        b.pstScore,
+		PSTScoreEG:      b.pstScoreEG,
 	}
-
-	b.PushHash()
-
-	b.PushEvalState()
 
 	oldState := b.GetCurrentBoardState()
 
@@ -130,7 +120,6 @@ func (b *Board) MakeMoveWithUndo(move Move) (MoveUndo, error) {
 // MakeNullMove makes a null move (passes the turn) and returns undo information
 func (b *Board) MakeNullMove() MoveUndo {
 	undo := MoveUndo{
-		Move:            NullMove,
 		CapturedPiece:   Empty,
 		CastlingRights:  b.castlingRights,
 		EnPassantSquare: b.enPassantSquare,
@@ -213,10 +202,7 @@ func (b *Board) MakeMove(move Move) error {
 	}
 
 	if move.IsEnPassant {
-		err := b.handleEnPassant(move)
-		if err != nil {
-			return err
-		}
+		b.SetPieceAt(move.EnPassantCapturedSquare(), Empty)
 	}
 
 	b.updateGameState(move, piece, capturedPiece)
@@ -242,11 +228,6 @@ func (b *Board) handleCastling(move Move) error {
 	b.SetPieceAt(rookFrom, Empty)
 	b.SetPieceAt(rookTo, rook)
 
-	return nil
-}
-
-func (b *Board) handleEnPassant(move Move) error {
-	b.SetPieceAt(move.EnPassantCapturedSquare(), Empty)
 	return nil
 }
 
@@ -373,9 +354,10 @@ func (b *Board) UnmakeMove(undo MoveUndo) {
 	b.fullMoveNumber = undo.FullMoveNumber
 	b.blackToMove = undo.BlackToMove
 
-	b.PopHash()
-
-	b.PopEvalState()
+	b.SetHash(undo.Hash)
+	b.materialScore = undo.MaterialScore
+	b.pstScore = undo.PSTScore
+	b.pstScoreEG = undo.PSTScoreEG
 }
 
 func (b *Board) undoCastling(move Move) {
