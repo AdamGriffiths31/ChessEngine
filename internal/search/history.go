@@ -44,9 +44,8 @@ func (h *HistoryTable) entry(move board.Move) *int32 {
 	return &h.table[from][to]
 }
 
-// GetHistoryScore returns the history score for a move
-// Higher scores indicate moves that have been more successful in the past;
-// negative scores mark moves that repeatedly failed to cause cutoffs.
+// GetHistoryScore returns the history score for a move.
+// Negative scores mark moves that repeatedly failed to cause cutoffs.
 func (h *HistoryTable) GetHistoryScore(move board.Move) int32 {
 	return *h.entry(move)
 }

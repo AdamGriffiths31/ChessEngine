@@ -11,15 +11,6 @@ const (
 	kingThreatWeight = 25
 )
 
-// KingSafetyZone provides pre-computed 3x3 zones around each square
-var KingSafetyZone [64]board.Bitboard
-
-func init() {
-	for square := range 64 {
-		KingSafetyZone[square] = board.KingAttacks[square].SetBit(square)
-	}
-}
-
 func evaluateKings(b *board.Board) int {
 	score := 0
 
@@ -66,7 +57,7 @@ func evaluateBasicThreats(b *board.Board, kingSquare int, isWhite bool) int {
 		enemyPieces = b.WhitePieces &^ (b.GetPieceBitboard(board.WhitePawn) | b.GetPieceBitboard(board.WhiteKing))
 	}
 
-	threatsNearKing := (enemyPieces & KingSafetyZone[kingSquare]).PopCount()
+	threatsNearKing := (enemyPieces & board.KingAttacks[kingSquare].SetBit(kingSquare)).PopCount()
 
 	if threatsNearKing >= 2 {
 		return -threatsNearKing * threatsNearKing * kingThreatWeight

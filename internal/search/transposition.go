@@ -1,6 +1,8 @@
 package search
 
 import (
+	"unsafe"
+
 	"github.com/AdamGriffiths31/ChessEngine/internal/board"
 	"github.com/AdamGriffiths31/ChessEngine/internal/eval"
 )
@@ -71,7 +73,7 @@ type TranspositionTable struct {
 
 // NewTranspositionTable creates a new transposition table with the given size in MB
 func NewTranspositionTable(sizeMB int) *TranspositionTable {
-	entrySize := uint64(16)
+	entrySize := uint64(unsafe.Sizeof(TranspositionEntry{}))
 	numEntries := (uint64(sizeMB) * 1024 * 1024) / entrySize
 
 	size := uint64(1)
