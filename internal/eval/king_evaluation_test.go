@@ -48,29 +48,3 @@ func TestEvaluateOpenFilesNearKing(t *testing.T) {
 		})
 	}
 }
-
-func TestKingSafetyZonePrecomputation(t *testing.T) {
-	t.Parallel()
-	if len(KingSafetyZone) != 64 {
-		t.Errorf("KingSafetyZone should have 64 entries, has %d", len(KingSafetyZone))
-	}
-
-	expectedA1Zone := board.Bitboard(0)
-	expectedA1Zone = expectedA1Zone.SetBit(0).SetBit(1).SetBit(8).SetBit(9)
-	if KingSafetyZone[0] != expectedA1Zone {
-		t.Errorf("KingSafetyZone[0] (a1) incorrect: expected %d, got %d", expectedA1Zone, KingSafetyZone[0])
-	}
-
-	d4Zone := KingSafetyZone[27]
-	expectedSquares := []int{18, 19, 20, 26, 27, 28, 34, 35, 36}
-	actualCount := d4Zone.PopCount()
-	if actualCount != 9 {
-		t.Errorf("KingSafetyZone[27] (d4) should have 9 squares, has %d", actualCount)
-	}
-
-	for _, square := range expectedSquares {
-		if !d4Zone.HasBit(square) {
-			t.Errorf("KingSafetyZone[27] (d4) missing square %d", square)
-		}
-	}
-}

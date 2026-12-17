@@ -13,12 +13,10 @@ const (
 	HistoryDecayFactor = 2
 )
 
-// HistoryTable tracks the success rate of moves based on from/to square combinations
 type HistoryTable struct {
 	table [64][64]int32
 }
 
-// NewHistoryTable creates a new history table
 func NewHistoryTable() *HistoryTable {
 	return &HistoryTable{}
 }
@@ -51,13 +49,10 @@ func (h *HistoryTable) GetHistoryScore(move board.Move) int32 {
 	return *h.entry(move)
 }
 
-// Clear resets all history scores to zero
 func (h *HistoryTable) Clear() {
 	h.table = [64][64]int32{}
 }
 
-// Age applies decay to all history scores to prevent them from growing too large
-// and to give more weight to recent patterns
 func (h *HistoryTable) Age() {
 	for i := range h.table {
 		for j := range h.table[i] {

@@ -5,10 +5,7 @@ import (
 )
 
 const (
-	// QueenOn7thRank bonus for queen on opponent's 7th rank
-	QueenOn7thRank = 20
-
-	// QueenOnOpenFile bonus for queen on open file
+	QueenOn7thRank  = 20
 	QueenOnOpenFile = 10
 )
 

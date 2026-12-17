@@ -37,6 +37,12 @@ linters:
     gosec:
       excludes:
         - G115
+    revive:
+      # The exported rule demands a comment on every exported name, which is the narrating godoc this cleanup removes. The other default rules stay on.
+      enable-default-rules: true
+      rules:
+        - name: exported
+          disabled: true
   exclusions:
     generated: disable
     rules:

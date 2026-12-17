@@ -5,13 +5,10 @@ import (
 	"github.com/AdamGriffiths31/ChessEngine/internal/board"
 )
 
-// EvaluationScore represents the score of a position
 type EvaluationScore int16
 
 const (
-	// MateScore represents a checkmate position value
 	MateScore EvaluationScore = 30000
-	// DrawScore represents a drawn position value
 	DrawScore EvaluationScore = 0
 )
 

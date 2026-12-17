@@ -117,7 +117,6 @@ var KnightTable = [64]int{
 	-50, -40, -30, -30, -30, -30, -40, -50,
 }
 
-// BishopTable is the bishop piece-square table.
 var BishopTable = [64]int{
 	-20, -10, -10, -10, -10, -10, -10, -20,
 	-10, 5, 0, 0, 0, 0, 5, -10,
@@ -129,7 +128,6 @@ var BishopTable = [64]int{
 	-20, -10, -10, -10, -10, -10, -10, -20,
 }
 
-// RookTable is the rook piece-square table.
 var RookTable = [64]int{
 	0, 0, 0, 5, 5, 0, 0, 0,
 	-5, 0, 0, 0, 0, 0, 0, -5,
@@ -141,7 +139,6 @@ var RookTable = [64]int{
 	0, 0, 0, 0, 0, 0, 0, 0,
 }
 
-// QueenTable is the queen piece-square table.
 var QueenTable = [64]int{
 	-20, -10, -10, -5, -5, -10, -10, -20,
 	-10, 0, 5, 0, 0, 0, 0, -10,

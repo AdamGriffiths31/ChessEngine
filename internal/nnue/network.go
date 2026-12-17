@@ -89,7 +89,6 @@ func Read(r io.Reader) (*Network, error) {
 	return n, nil
 }
 
-// Write encodes the network.
 func (n *Network) Write(w io.Writer) error {
 	header := make([]byte, 8)
 	copy(header, magic)
@@ -108,7 +107,6 @@ type Evaluator struct {
 	pieces [12]board.Bitboard
 }
 
-// NewEvaluator returns an evaluator for net.
 func NewEvaluator(net *Network) *Evaluator {
 	e := &Evaluator{net: net}
 	e.acc[0] = net.FeatureBias
@@ -116,7 +114,6 @@ func NewEvaluator(net *Network) *Evaluator {
 	return e
 }
 
-// NewDefaultEvaluator returns an evaluator for the built-in network.
 func NewDefaultEvaluator() *Evaluator {
 	return NewEvaluator(Default())
 }

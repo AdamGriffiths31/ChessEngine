@@ -14,7 +14,6 @@ const (
 	// RookOn7thBonus awards rooks on opponent's 7th rank (attacking position)
 	RookOn7thBonus = 25
 
-	// RooksConnectedBonus awards rooks protecting each other on same rank/file
 	RooksConnectedBonus = 8
 )
 

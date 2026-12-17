@@ -16,10 +16,8 @@ var magic = [8]byte{'N', 'N', 'U', 'E', 'P', 'O', 'S', '1'}
 // Records is a run of packed positions held back to back.
 type Records []byte
 
-// Len returns the number of positions.
 func (rs Records) Len() int { return len(rs) / RecordSize }
 
-// At returns position i.
 func (rs Records) At(i int) Record {
 	return Record(rs[i*RecordSize : (i+1)*RecordSize])
 }
@@ -38,13 +36,11 @@ func NewWriter(w io.Writer) (*Writer, error) {
 	return &Writer{w: bw}, nil
 }
 
-// Write appends one record.
 func (w *Writer) Write(r *Record) error {
 	_, err := w.w.Write(r[:])
 	return err
 }
 
-// Flush writes any buffered records.
 func (w *Writer) Flush() error { return w.w.Flush() }
 
 // Load reads a packed file, or a datagen text file when the header is

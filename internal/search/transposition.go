@@ -1,14 +1,14 @@
 package search
 
 import (
+	"unsafe"
+
 	"github.com/AdamGriffiths31/ChessEngine/internal/board"
 	"github.com/AdamGriffiths31/ChessEngine/internal/eval"
 )
 
-// EntryType represents the type of transposition table entry
 type EntryType uint8
 
-// Entry type constants for transposition table entries
 const (
 	EntryExact EntryType = iota
 	EntryLowerBound
@@ -49,7 +49,6 @@ func scoreFromTT(score eval.EvaluationScore, ply int) eval.EvaluationScore {
 	return scoreToTT(score, -ply)
 }
 
-// TranspositionEntry represents a single entry in the transposition table.
 type TranspositionEntry struct {
 	Hash     uint64
 	Move     uint32
@@ -57,7 +56,6 @@ type TranspositionEntry struct {
 	DepthAge uint8
 }
 
-// TranspositionTable implements a hash table for storing search results
 type TranspositionTable struct {
 	table           []TranspositionEntry
 	mask            uint64
@@ -69,9 +67,8 @@ type TranspositionTable struct {
 	age             uint32
 }
 
-// NewTranspositionTable creates a new transposition table with the given size in MB
 func NewTranspositionTable(sizeMB int) *TranspositionTable {
-	entrySize := uint64(16)
+	entrySize := uint64(unsafe.Sizeof(TranspositionEntry{}))
 	numEntries := (uint64(sizeMB) * 1024 * 1024) / entrySize
 
 	size := uint64(1)
@@ -85,7 +82,6 @@ func NewTranspositionTable(sizeMB int) *TranspositionTable {
 	}
 }
 
-// Clear clears all entries in the transposition table
 func (tt *TranspositionTable) Clear() {
 	clear(tt.table)
 
@@ -256,24 +252,20 @@ func (tt *TranspositionTable) Probe(hash uint64) (*TranspositionEntry, bool) {
 	return nil, false
 }
 
-// GetDepth extracts depth from a transposition entry
 func (entry *TranspositionEntry) GetDepth() int {
 	depth, _, _ := unpackDepthAge(entry.DepthAge)
 	return depth
 }
 
-// GetType extracts the entry type from a transposition entry
 func (entry *TranspositionEntry) GetType() EntryType {
 	_, entryType, _ := unpackDepthAge(entry.DepthAge)
 	return entryType
 }
 
-// GetMove extracts the move from a transposition entry
 func (entry *TranspositionEntry) GetMove() board.Move {
 	return unpackMove(entry.Move)
 }
 
-// IncrementAge increments the age counter (call at start of each search)
 func (tt *TranspositionTable) IncrementAge() {
 	tt.age++
 }

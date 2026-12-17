@@ -90,28 +90,22 @@ func parseLine(line string) (Record, error) {
 }
 
 func (r *Record) setPlacement(placement string) error {
-	var occupancy board.Bitboard
-	var squares [64]byte
-	rank, file := 7, 0
-	for i := range len(placement) {
-		c := placement[i]
-		switch {
-		case c == '/':
-			rank, file = rank-1, 0
-		case c >= '1' && c <= '8':
-			file += int(c - '0')
-		default:
-			piece := board.PieceToBitboardIndex(board.Piece(c))
-			if piece < 0 || rank < 0 || file > 7 {
-				return fmt.Errorf("bad placement %q", placement)
-			}
-			occupancy = occupancy.SetBit(rank*8 + file)
-			squares[rank*8+file] = byte(piece)
-			file++
-		}
+	b, err := board.FromFEN(placement)
+	if err != nil {
+		return err
 	}
+	occupancy := b.AllPieces
 	if occupancy.PopCount() > maxPieces {
 		return fmt.Errorf("placement %q has more than %d pieces", placement, maxPieces)
+	}
+
+	var squares [64]byte
+	for index, pieces := range b.PieceBitboards {
+		for pieces != 0 {
+			var square int
+			square, pieces = pieces.PopLSB()
+			squares[square] = byte(index)
+		}
 	}
 
 	binary.LittleEndian.PutUint64(r[0:], uint64(occupancy))

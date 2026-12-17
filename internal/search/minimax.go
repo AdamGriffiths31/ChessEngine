@@ -108,7 +108,6 @@ func (m *MinimaxEngine) FindBestMove(ctx context.Context, b *board.Board, player
 	return m.runIterativeDeepening(ctx, b, player, config, startTime)
 }
 
-// SetEvaluator sets the position evaluator
 func (m *MinimaxEngine) SetEvaluator(eval eval.Evaluator) {
 	m.evaluator = eval
 }
@@ -131,7 +130,6 @@ func (m *MinimaxEngine) TTStats() TTStats {
 	return TTStats{}
 }
 
-// ClearSearchState clears transient search state between different positions
 func (m *MinimaxEngine) ClearSearchState() {
 	m.searchState = State{}
 

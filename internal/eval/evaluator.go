@@ -11,7 +11,6 @@ const (
 	maxGamePhase        = 24
 )
 
-// GetPieceValue returns the value of a piece in centipawns.
 func GetPieceValue(piece board.Piece) int {
 	return values.GetPieceValue(values.Piece(piece))
 }
@@ -27,13 +26,10 @@ type StandardEvaluator struct {
 	pawnHashTable [pawnHashSize]PawnHashEntry
 }
 
-// NewEvaluator creates a new evaluator.
 func NewEvaluator() *StandardEvaluator {
 	return &StandardEvaluator{}
 }
 
-// Evaluate returns the evaluation from White's perspective using lazy evaluation with early cutoffs.
-// Positive values favor White, negative values favor Black.
 func (e *StandardEvaluator) Evaluate(b *board.Board) EvaluationScore {
 	if b == nil {
 		return EvaluationScore(0)
