@@ -1,6 +1,7 @@
 package board
 
-// MoveGivesCheck determines if a move puts the opponent's king in check
+// MoveGivesCheck reports whether a quiet move gives check.
+// The move must be quiet: captures, promotions, and en passant are not handled.
 func MoveGivesCheck(b *Board, move Move) bool {
 	piece := b.PieceAt(move.From)
 	if piece == Empty {
@@ -22,23 +23,8 @@ func MoveGivesCheck(b *Board, move Move) bool {
 	toSquare := move.To.Index()
 	fromSquare := move.From.Index()
 
-	if isDirectCheck(b, piece, toSquare, kingSquare, fromSquare) {
-		return true
-	}
-
-	if isDiscoveredCheck(b, fromSquare, toSquare, kingSquare, piece) {
-		return true
-	}
-
-	if move.HasPromotion() {
-		return isDirectCheck(b, move.Promotion, toSquare, kingSquare, fromSquare)
-	}
-
-	if move.IsEnPassant {
-		return isEnPassantCheck(b, move, kingSquare)
-	}
-
-	return false
+	return isDirectCheck(b, piece, toSquare, kingSquare, fromSquare) ||
+		isDiscoveredCheck(b, fromSquare, toSquare, kingSquare, piece)
 }
 
 func isDirectCheck(b *Board, piece Piece, attackFrom, kingSquare, moverOrigin int) bool {
@@ -92,17 +78,6 @@ func isDiscoveredCheck(b *Board, fromSquare, toSquare, kingSquare int, movingPie
 	}
 
 	return (onSameDiagonal || onSameAntiDiag) && bishopSliderAttacks(bishopsQueens.ClearBit(fromSquare), kingSquare, occupancy)
-}
-
-func isEnPassantCheck(b *Board, move Move, kingSquare int) bool {
-	fromSquare := move.From.Index()
-	toSquare := move.To.Index()
-	capturedPawnSquare := move.EnPassantCapturedSquare().Index()
-
-	occupancy := b.AllPieces.ClearBit(fromSquare).ClearBit(capturedPawnSquare).SetBit(toSquare)
-	rooksQueens, bishopsQueens := sliders(b, IsWhitePiece(b.PieceAt(move.From)))
-
-	return rookSliderAttacks(rooksQueens, kingSquare, occupancy) || bishopSliderAttacks(bishopsQueens, kingSquare, occupancy)
 }
 
 func sliders(b *Board, white bool) (rooksQueens, bishopsQueens Bitboard) {

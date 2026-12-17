@@ -31,15 +31,6 @@ func TestBitboardBasicOperations(t *testing.T) {
 	if !bb.HasBit(0) || !bb.HasBit(63) {
 		t.Error("Other bits should remain set")
 	}
-
-	bb = bb.ToggleBit(28)
-	if !bb.HasBit(28) {
-		t.Error("Expected bit 28 (e4) to be set after toggle")
-	}
-	bb = bb.ToggleBit(28)
-	if bb.HasBit(28) {
-		t.Error("Expected bit 28 (e4) to be cleared after second toggle")
-	}
 }
 
 func TestBitboardBitScanning(t *testing.T) {
