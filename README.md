@@ -73,10 +73,8 @@ Current bullet rating: about 2487 (November 2026).
 
 ```
 cmd/
-  ├── gchess/     # Benchmark launcher entry point
-  │   └── modes/  # Benchmark mode implementations (STS)
   ├── uci/        # UCI engine binary for chess GUIs
-  ├── bench/      # Bench multi-tool: sts/profile/report/sprt/mates subcommands
+  ├── bench/      # Bench multi-tool: sts/profile/sprt/mates subcommands
   ├── datagen/    # Self-play training data generator for the NNUE
   ├── nnuepack/   # Converts datagen text into packed binary training files
   └── nnuetrain/  # NNUE trainer
@@ -89,10 +87,9 @@ internal/
   │   └── values/ # Piece values and piece-square tables
   ├── book/       # Polyglot opening book support
   ├── epd/        # EPD file parsing and STS scoring
-  ├── bench/      # Benchmark infrastructure for STS comparison
+  ├── bench/      # Benchmark infrastructure for STS, SPRT, and mate suites
   ├── uci/        # UCI protocol implementation
   ├── game/       # Game state management and move parsing
-  ├── ui/         # Board rendering and user interface
   └── testutil/   # Shared test helpers
 ```
 
@@ -123,22 +120,18 @@ GOEXPERIMENT=simd go build -o chessengine-uci ./cmd/uci
 The UCI `EvalFile` option picks the evaluation: empty uses the built-in network, a path loads another network
 file, and `hce` selects the hand-written evaluation.
 
-### Benchmark launcher
-
-```bash
-# Build and run the STS benchmark
-GOEXPERIMENT=simd go build -o chessengine ./cmd/gchess
-./chessengine
-```
-
 ### Benchmarking
 
 ```bash
-# Build the bench multi-tool (sts/profile/report/sprt/mates subcommands)
+# Build the bench multi-tool (sts/profile/sprt/mates subcommands)
 GOEXPERIMENT=simd go build -o bench ./cmd/bench
 
-# Run Strategic Test Suite (STS)
-./bench sts -file testdata/STS1.epd -timeout 5 -max 100
+# Standard STS run: depth 999, 5 seconds, the first 10 positions of each
+# STS file, and one row appended to tools/results/sts_history.md
+GOEXPERIMENT=simd ./bench sts -depth 999 -timeout 5 -max 10 -history tools/results/sts_history.md testdata/STS*.epd
+
+# One file, no history row
+./bench sts -timeout 5 -max 100 testdata/STS1.epd
 
 # Run the matetrack mate-finding suite (testdata/matetrack.epd, not tracked:
 # download matetrack.epd from github.com/vondele/matetrack, GPL-3.0)

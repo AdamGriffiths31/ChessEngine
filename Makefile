@@ -1,4 +1,4 @@
-# Gchess Makefile
+# ChessEngine Makefile
 # Provides clean builds and development tools
 
 # Variables
@@ -16,12 +16,10 @@ MODULE := github.com/AdamGriffiths31/ChessEngine
 GIT_SHA := $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
 
 # Binary names
-MAIN_BINARY := chess-engine
 UCI_BINARY := tools/bin/uci
 BENCH_BINARY := tools/bin/bench
 
 # Directories
-BUILD_DIR := bin
 TOOLS_DIR := tools
 COVERAGE_DIR := coverage
 
@@ -52,15 +50,14 @@ all: clean build lint
 # Help target
 .PHONY: help
 help:
-	@echo "Gchess Build System"
-	@echo "==================="
+	@echo "ChessEngine Build System"
+	@echo "========================"
 	@echo ""
 	@echo "Build Targets:"
 	@echo "  all           - Clean and build all binaries"
 	@echo "  build         - Build all binaries"
-	@echo "  main          - Build main chess engine binary"
 	@echo "  uci           - Build UCI protocol binary"
-	@echo "  benchbin      - Build bench multi-tool binary (sts/profile)"
+	@echo "  benchbin      - Build bench multi-tool binary (sts/profile/sprt/mates)"
 	@echo ""
 	@echo "Development Targets:"
 	@echo "  test          - Run all tests with coverage"
@@ -80,7 +77,6 @@ help:
 	@echo "  perft         - Run perft tests"
 	@echo ""
 	@echo "Quick Commands:"
-	@echo "  chess         - Clean, build, lint, and run chess engine"
 	@echo "  dev           - Full development build with tests"
 	@echo "  quick         - Quick format and build"
 	@echo ""
@@ -97,12 +93,7 @@ help:
 
 # Build targets
 .PHONY: build
-build: main uci benchbin
-
-.PHONY: main
-main: $(BUILD_DIR) $(GOTMPDIR_DIR) $(GOCACHE_DIR)
-	@echo "Building main chess engine..."
-	$(GO) build $(GOBUILDFLAGS) -o $(BUILD_DIR)/$(MAIN_BINARY) ./cmd/gchess
+build: uci benchbin
 
 .PHONY: uci
 uci: $(TOOLS_DIR)/bin $(GOTMPDIR_DIR) $(GOCACHE_DIR)
@@ -199,14 +190,12 @@ coverage-html: test coverage-dir
 .PHONY: install
 install: build
 	@echo "Installing binaries..."
-	$(GO) install ./cmd/gchess
 	$(GO) install ./cmd/uci
 	$(GO) install ./cmd/bench
 
 .PHONY: clean
 clean:
 	@echo "Cleaning build artifacts..."
-	rm -rf $(BUILD_DIR)
 	rm -rf $(TOOLS_DIR)/bin/uci $(TOOLS_DIR)/bin/bench
 	rm -f coverage.out
 	rm -rf $(COVERAGE_DIR)
@@ -247,9 +236,6 @@ check-golangci-lint:
 	@command -v golangci-lint >/dev/null 2>&1 || (echo "golangci-lint not found. Installing..." && GOTOOLCHAIN=go1.27.0 go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0)
 
 # Directory creation
-$(BUILD_DIR):
-	mkdir -p $(BUILD_DIR)
-
 $(TOOLS_DIR)/bin:
 	mkdir -p $(TOOLS_DIR)/bin
 
@@ -266,42 +252,15 @@ coverage-dir:
 	mkdir -p $(COVERAGE_DIR)
 
 # Quick development commands
-.PHONY: chess
-chess: clean all run
-
 .PHONY: dev
 dev: clean fmt vet lint test build
 
 .PHONY: quick
 quick: fmt build
 
-.PHONY: run
-run: main
-	./$(BUILD_DIR)/$(MAIN_BINARY)
-
 .PHONY: run-uci
 run-uci: uci
 	./$(UCI_BINARY)
-
-# Debugging targets
-.PHONY: debug
-debug:
-	@echo "Building with debug symbols..."
-	$(GO) build -gcflags="-N -l" -o $(BUILD_DIR)/$(MAIN_BINARY)-debug ./cmd/gchess
-
-.PHONY: race
-race:
-	@echo "Building with race detector..."
-	$(GO) build -race -o $(BUILD_DIR)/$(MAIN_BINARY)-race ./cmd/gchess
-
-# Profiling helpers
-.PHONY: profile-cpu
-profile-cpu: benchbin
-	./$(BENCH_BINARY) profile -cpuprofile=cpu.prof
-
-.PHONY: profile-mem
-profile-mem: benchbin
-	./$(BENCH_BINARY) profile -memprofile=mem.prof
 
 # Git helpers
 .PHONY: pre-commit
@@ -310,17 +269,13 @@ pre-commit: fmt vet lint test
 # Show build info
 .PHONY: version
 version:
-	@echo "Gchess Build Information"
-	@echo "========================"
+	@echo "ChessEngine Build Information"
+	@echo "=============================="
 	@echo "Go version: $(shell go version)"
 	@echo "OS/Arch: $(GOOS)/$(GOARCH)"
 	@echo "Module: $(MODULE)"
 	@echo "Git commit: $(shell git rev-parse --short HEAD 2>/dev/null || echo 'unknown')"
 	@echo "Build time: $(shell date)"
-
-# Ensure tools directory exists
-$(TOOLS_DIR):
-	mkdir -p $(TOOLS_DIR)
 
 # Force rebuild of everything
 .PHONY: rebuild

@@ -44,9 +44,6 @@ linters:
           - forbidigo
         path: ^cmd/
       - linters:
-          - forbidigo
-        path: ^internal/ui/
-      - linters:
           - gosec
         path: _test\.go$
         text: G(101|304|404)

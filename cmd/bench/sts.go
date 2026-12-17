@@ -2,10 +2,13 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
-	"log/slog"
 	"os"
+	"path/filepath"
+	"sort"
+	"strings"
 	"time"
 
 	"github.com/AdamGriffiths31/ChessEngine/internal/bench"
@@ -15,18 +18,40 @@ import (
 
 const (
 	defaultSTSFile = "testdata/STS2.epd"
+
+	stsHistoryHeader = `# STS Benchmark Results History
+
+This file tracks the STS (Strategic Test Suite) performance of ChessEngine over time.
+
+## Results Summary
+
+| Date | Commit | EPD File | Positions | Score | Max | Percent | STS Rating | Correct | Depth | Timeout | Avg Time | Total Time | NPS | Avg Depth | Notes |
+|------|--------|----------|-----------|-------|-----|---------|------------|---------|-------|---------|----------|------------|-----|-----------|-------|
+`
 )
 
 func runSTS(args []string) error {
 	fs := flag.NewFlagSet("bench sts", flag.ExitOnError)
+	fs.Usage = func() {
+		out := fs.Output()
+		_, _ = fmt.Fprintf(out, "Usage: bench sts [flags] [epd-file-or-glob...]\n\n")
+		_, _ = fmt.Fprintf(out, "Paths may be files or globs. With no paths, %s is used.\n", defaultSTSFile)
+		_, _ = fmt.Fprintf(out, "Standard run: bench sts -depth 999 -timeout 5 -max 10 -history tools/results/sts_history.md testdata/STS*.epd\n\n")
+		fs.PrintDefaults()
+	}
 	depth := fs.Int("depth", 5, "Search depth for each position")
 	timeout := fs.Int("timeout", 5, "Timeout per position in seconds")
-	epdFile := fs.String("file", defaultSTSFile, "Path to EPD file")
-	maxPositions := fs.Int("max", 0, "Maximum number of positions to test (0 = all)")
+	maxPositions := fs.Int("max", 0, "Maximum number of positions to test per file (0 = all)")
 	verbose := fs.Bool("verbose", false, "Show detailed results for each position")
 	ttSize := fs.Int("ttsize", 256, "Transposition table size in MB")
 	clearTT := fs.Bool("clear-tt", true, "Clear transposition table between positions (recommended for EPD benchmarks)")
+	history := fs.String("history", "", "Append one row to this markdown file")
 	if err := fs.Parse(args); err != nil {
+		return err
+	}
+
+	files, err := resolveEPDFiles(fs.Args())
+	if err != nil {
 		return err
 	}
 
@@ -37,31 +62,19 @@ func runSTS(args []string) error {
 	fmt.Printf("Transposition Table: %d MB\n", *ttSize)
 	fmt.Printf("Clear TT between positions: %v\n", *clearTT)
 	if *maxPositions > 0 {
-		fmt.Printf("Max positions: %d\n", *maxPositions)
+		fmt.Printf("Max positions per file: %d\n", *maxPositions)
 	}
-	fmt.Printf("Verbose output: %v\n\n", *verbose)
-
-	fmt.Printf("Loading EPD file: %s\n", *epdFile)
-	content, err := os.ReadFile(*epdFile)
-	if err != nil {
-		return fmt.Errorf("failed to read EPD file %s: %w", *epdFile, err)
+	fmt.Printf("Verbose output: %v\n", *verbose)
+	if *history != "" {
+		fmt.Printf("History file: %s\n", *history)
 	}
-	epdContent := string(content)
-
-	positions, err := epd.ParseEPDFile(epdContent)
-	if err != nil {
-		return fmt.Errorf("failed to parse EPD file: %w", err)
+	fmt.Printf("\nEPD files (%d):\n", len(files))
+	for _, file := range files {
+		fmt.Printf("  %s\n", file)
 	}
-
-	fmt.Printf("Loaded %d positions\n", len(positions))
-
-	if *maxPositions > 0 && *maxPositions < len(positions) {
-		positions = positions[:*maxPositions]
-		fmt.Printf("Testing first %d positions\n", *maxPositions)
-	}
+	fmt.Println()
 
 	engine := search.NewMinimaxEngine()
-
 	if *ttSize > 0 {
 		engine.SetTranspositionTableSize(*ttSize)
 		fmt.Printf("Initialized transposition table: %d MB\n", *ttSize)
@@ -71,70 +84,156 @@ func runSTS(args []string) error {
 		MaxDepth: *depth,
 		MaxTime:  time.Duration(*timeout) * time.Second,
 	}
-
 	scorer := epd.NewSTSScorerWithTTClear(engine, searchConfig, false, *clearTT)
-
-	rootPath, err := os.Getwd()
-	if err != nil {
-		rootPath = "."
-	}
-	jsonl, err := bench.NewSTSResultsWriter(rootPath)
-	if err != nil {
-		return fmt.Errorf("failed to open JSONL results file: %w", err)
-	}
-	defer func() {
-		if err := jsonl.Close(); err != nil {
-			slog.Warn("failed to close JSONL results file", "path", jsonl.Path, "error", err)
-		}
-	}()
-
-	onResult := func(r epd.STSResult) {
-		if err := jsonl.WriteLine(bench.NewSTSPositionRecord(r)); err != nil {
-			slog.Warn("failed to write STS JSONL position record", "error", err)
-		}
-	}
 
 	fmt.Printf("\nRunning STS benchmark...\n")
 	fmt.Printf("------------------------\n")
 
 	startTime := time.Now()
-	ctx := context.Background()
-	results := scorer.ScoreSuite(ctx, positions, "STS Benchmark", onResult)
-	totalTime := time.Since(startTime)
-
-	displayResults(results, *verbose, totalTime)
-
-	stsRating := bench.CalculateSTSRating(results.ScorePercent)
-	agg := bench.ComputeSTSAggregates(results.Results, totalTime)
-	avgTime := time.Duration(0)
-	if results.PositionCount > 0 {
-		avgTime = totalTime / time.Duration(results.PositionCount)
+	var allResults []epd.STSResult
+	totalScore := 0
+	maxScore := 0
+	for _, file := range files {
+		fmt.Printf("Processing %s...\n", filepath.Base(file))
+		positions, err := loadEPDPositions(file, *maxPositions)
+		if err != nil {
+			return err
+		}
+		suite := scorer.ScoreSuite(context.Background(), positions, filepath.Base(file), nil)
+		allResults = append(allResults, suite.Results...)
+		totalScore += suite.TotalScore
+		maxScore += suite.MaxScore
 	}
+	totalTime := time.Since(startTime)
+	if len(allResults) == 0 {
+		return fmt.Errorf("no positions to test")
+	}
+
+	scorePercent := float64(totalScore) / float64(maxScore) * 100.0
+	combined := epd.STSSuiteResult{
+		SuiteName:     stsFileDescription(files),
+		Results:       allResults,
+		TotalScore:    totalScore,
+		MaxScore:      maxScore,
+		ScorePercent:  scorePercent,
+		PositionCount: len(allResults),
+	}
+	displayResults(combined, *verbose, totalTime)
+
+	if *history == "" {
+		return nil
+	}
+
+	rootPath, err := os.Getwd()
+	if err != nil {
+		rootPath = "."
+	}
+	agg := bench.ComputeSTSAggregates(allResults, totalTime)
+	avgTime := totalTime / time.Duration(len(allResults))
 	summary := bench.STSSummaryRecord{
-		Type:            "summary",
 		Timestamp:       time.Now().Format("2006-01-02 15:04"),
 		GitCommit:       bench.GitCommit(rootPath),
-		Files:           []string{*epdFile},
-		FileDescription: *epdFile,
-		PositionCount:   results.PositionCount,
-		TotalScore:      results.TotalScore,
-		MaxScore:        results.MaxScore,
-		ScorePercent:    results.ScorePercent,
+		FileDescription: stsFileDescription(files),
+		PositionCount:   len(allResults),
+		TotalScore:      totalScore,
+		MaxScore:        maxScore,
+		ScorePercent:    scorePercent,
 		CorrectMoves:    agg.CorrectMoves,
-		STSRating:       stsRating,
+		STSRating:       bench.CalculateSTSRating(scorePercent),
 		Depth:           *depth,
 		TimeoutSeconds:  *timeout,
 		AvgTimeMS:       avgTime.Milliseconds(),
 		TotalTimeMS:     totalTime.Milliseconds(),
 		NodesPerSecond:  agg.NodesPerSec,
 		AverageDepth:    agg.AvgDepth,
-		Notes:           fmt.Sprintf("depth=%d, timeout=%ds, max=%d, clear-tt=%v", *depth, *timeout, *maxPositions, *clearTT),
+		Notes:           stsNotes(*depth, *timeout, *maxPositions, len(files)),
 	}
-	if err := jsonl.WriteLine(summary); err != nil {
-		slog.Warn("failed to write STS JSONL summary record", "error", err)
+	if err := appendSTSHistory(*history, bench.FormatSTSHistoryRow(summary)); err != nil {
+		return err
 	}
+	fmt.Printf("\nResults appended to %s\n", *history)
+	return nil
+}
 
-	fmt.Printf("\nJSONL results: %s\n", jsonl.Path)
+func resolveEPDFiles(args []string) ([]string, error) {
+	if len(args) == 0 {
+		args = []string{defaultSTSFile}
+	}
+	var files []string
+	for _, arg := range args {
+		if strings.ContainsAny(arg, "*?[") {
+			matches, err := filepath.Glob(arg)
+			if err != nil {
+				return nil, fmt.Errorf("invalid EPD glob %s: %w", arg, err)
+			}
+			if len(matches) == 0 {
+				return nil, fmt.Errorf("no EPD files matched %s", arg)
+			}
+			sort.Strings(matches)
+			files = append(files, matches...)
+			continue
+		}
+		files = append(files, arg)
+	}
+	return files, nil
+}
+
+func loadEPDPositions(path string, maxPositions int) ([]*epd.Position, error) {
+	content, err := os.ReadFile(filepath.Clean(path))
+	if err != nil {
+		return nil, fmt.Errorf("failed to read EPD file %s: %w", path, err)
+	}
+	positions, err := epd.ParseEPDFile(string(content))
+	if err != nil {
+		return nil, fmt.Errorf("failed to parse EPD file %s: %w", path, err)
+	}
+	if maxPositions > 0 && maxPositions < len(positions) {
+		positions = positions[:maxPositions]
+	}
+	fmt.Printf("  %d positions\n", len(positions))
+	return positions, nil
+}
+
+func stsFileDescription(files []string) string {
+	if len(files) == 1 {
+		return filepath.Base(files[0])
+	}
+	return fmt.Sprintf("STS1-%d (%d files)", len(files), len(files))
+}
+
+func stsNotes(depth, timeout, maxPositions, fileCount int) string {
+	if fileCount > 1 && maxPositions > 0 {
+		return fmt.Sprintf("depth=%d, timeout=%ds, %d per file, %d files", depth, timeout, maxPositions, fileCount)
+	}
+	if fileCount > 1 {
+		return fmt.Sprintf("depth=%d, timeout=%ds, all positions, %d files", depth, timeout, fileCount)
+	}
+	if maxPositions > 0 {
+		return fmt.Sprintf("depth=%d, timeout=%ds, max=%d", depth, timeout, maxPositions)
+	}
+	return fmt.Sprintf("depth=%d, timeout=%ds", depth, timeout)
+}
+
+func appendSTSHistory(path, row string) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0750); err != nil {
+		return fmt.Errorf("failed to create results directory: %w", err)
+	}
+	cleaned := filepath.Clean(path)
+	if _, err := os.Stat(cleaned); errors.Is(err, os.ErrNotExist) {
+		if err := os.WriteFile(cleaned, []byte(stsHistoryHeader), 0600); err != nil {
+			return fmt.Errorf("failed to create history file: %w", err)
+		}
+	} else if err != nil {
+		return fmt.Errorf("failed to stat history file: %w", err)
+	}
+	f, err := os.OpenFile(cleaned, os.O_APPEND|os.O_WRONLY, 0600)
+	if err != nil {
+		return fmt.Errorf("failed to open history file: %w", err)
+	}
+	defer func() { _ = f.Close() }()
+	if _, err := f.WriteString(row + "\n"); err != nil {
+		return fmt.Errorf("failed to append history row: %w", err)
+	}
 	return nil
 }
 

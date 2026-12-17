@@ -172,8 +172,7 @@ func matchesSAN(move board.Move, san string) bool {
 
 // ScoreSuite runs a complete test suite and returns aggregated results.
 // If onResult is non-nil, it is invoked synchronously after each position is
-// scored (e.g. so the caller can stream a JSONL record per position); it may
-// be nil if the caller has no per-position side effect to perform.
+// scored. It may be nil.
 func (scorer *STSScorer) ScoreSuite(ctx context.Context, positions []*Position, suiteName string, onResult func(STSResult)) STSSuiteResult {
 	results := make([]STSResult, 0, len(positions))
 	totalScore := 0
