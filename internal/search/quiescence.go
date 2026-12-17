@@ -85,6 +85,7 @@ func (m *MinimaxEngine) quiescenceBody(ctx context.Context, player movegen.Playe
 		}
 
 		legalMoveCount++
+		m.setPlyMove(ply, move)
 
 		if !inCheck && move.IsCapture && m.shouldPruneCapture(b, move, standPat, alpha) {
 			b.UnmakeMove(undo)

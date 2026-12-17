@@ -24,6 +24,10 @@ type State struct {
 	// moveKeys holds the continuation key of the move played at each ply.
 	moveKeys [MaxKillerDepth]int16
 
+	// quietsTried holds, per ply, the quiet moves actually searched before
+	// the current one, so a cutoff penalizes only those.
+	quietsTried [MaxKillerDepth][]board.Move
+
 	board  *board.Board
 	config Config
 	pv     *pvTable

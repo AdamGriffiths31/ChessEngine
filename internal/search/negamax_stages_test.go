@@ -118,9 +118,7 @@ func TestRecordCutoff_StoresKillerAndHistoryForQuietMove(t *testing.T) {
 		t.Fatalf("precondition: history score should start at 0")
 	}
 
-	list := &movegen.MoveList{}
-	list.AddMove(move)
-	m.recordCutoff(move, depth, ply, 1, stageTTHash, eval.EvaluationScore(50), list, 0)
+	m.recordCutoff(move, depth, ply, 1, stageTTHash, eval.EvaluationScore(50), nil)
 
 	if !m.isKillerMove(move, ply) {
 		t.Errorf("quiet move not stored as killer at ply %d", ply)
@@ -151,11 +149,7 @@ func TestRecordCutoff_MalusesEarlierQuietMoves(t *testing.T) {
 		Piece: board.WhitePawn,
 	}
 
-	list := &movegen.MoveList{}
-	list.AddMove(earlier)
-	list.AddMove(hero)
-
-	m.recordCutoff(hero, depth, ply, 2, stageTTHash, eval.EvaluationScore(50), list, 1)
+	m.recordCutoff(hero, depth, ply, 2, stageTTHash, eval.EvaluationScore(50), []board.Move{earlier})
 
 	if m.historyTable.GetHistoryScore(hero) <= 0 {
 		t.Errorf("cutoff move should earn a positive bonus, got %d", m.historyTable.GetHistoryScore(hero))
@@ -172,7 +166,7 @@ func TestRecordCutoff_SkipsKillerAndHistoryForCapture(t *testing.T) {
 	const ply = 3
 	const depth = 4
 
-	m.recordCutoff(move, depth, ply, 2, stageTTHash, eval.EvaluationScore(50), nil, 0)
+	m.recordCutoff(move, depth, ply, 2, stageTTHash, eval.EvaluationScore(50), nil)
 
 	if m.isKillerMove(move, ply) {
 		t.Errorf("capture must not be stored as killer")

@@ -170,6 +170,7 @@ func (m *MinimaxEngine) searchMoves(ctx context.Context, n *nodeInfo, hash uint6
 	legalMoveCount := 0
 
 	quietsSearched := 0
+	quietsTried := m.searchState.quietsTried[n.ply][:0]
 
 	quietMovesPruned := false
 
@@ -241,9 +242,14 @@ func (m *MinimaxEngine) searchMoves(ctx context.Context, n *nodeInfo, hash uint6
 			}
 
 			if alpha >= n.beta {
-				m.recordCutoff(move, n.depth, n.ply, legalMoveCount, hash, bestScore, moves, i)
+				m.recordCutoff(move, n.depth, n.ply, legalMoveCount, hash, bestScore, quietsTried)
 				return n.beta
 			}
+		}
+
+		if move.IsQuiet() {
+			quietsTried = append(quietsTried, move)
+			m.searchState.quietsTried[n.ply] = quietsTried
 		}
 	}
 
@@ -466,7 +472,10 @@ func (m *MinimaxEngine) tryRazoring(ctx context.Context, player movegen.Player, 
 	return 0, false
 }
 
-func (m *MinimaxEngine) recordCutoff(move board.Move, depth, ply, legalMoveCount int, hash uint64, bestScore eval.EvaluationScore, moveList *movegen.MoveList, triedIndex int) {
+// recordCutoff rewards the cutoff move and penalizes quietsTried, the quiet
+// moves searched before it at this node. Moves skipped by pruning, illegal
+// moves and non-evasions were never searched, so they are left alone.
+func (m *MinimaxEngine) recordCutoff(move board.Move, depth, ply, legalMoveCount int, hash uint64, bestScore eval.EvaluationScore, quietsTried []board.Move) {
 	m.searchState.searchStats.TotalCutoffs++
 	if legalMoveCount == 1 {
 		m.searchState.searchStats.FirstMoveCutoffs++
@@ -481,9 +490,9 @@ func (m *MinimaxEngine) recordCutoff(move board.Move, depth, ply, legalMoveCount
 		m.historyTable.Bonus(move, depth)
 		m.updateContinuation(move, ply, int32(depth*depth))
 	}
-	for j := range triedIndex {
-		earlier := &moveList.Moves[j]
-		if !earlier.IsQuiet() || sameMove(earlier, &move) {
+	for i := range quietsTried {
+		earlier := &quietsTried[i]
+		if sameMove(earlier, &move) {
 			continue
 		}
 		m.historyTable.Malus(*earlier, depth)
@@ -517,7 +526,9 @@ func (m *MinimaxEngine) calculateLMRReduction(depth, legalMoveCount int, inCheck
 
 	reduction := LMRTable[min(depth, lmrTableDepths-1)][min(legalMoveCount, lmrTableMoves-1)]
 
-	historyScore := m.historyTable.GetHistoryScore(move)
+	// Combined history spans about three tables' range; halve it to keep
+	// the thresholds on the scale they were tuned for.
+	historyScore := m.quietHistory(move, ply) / 2
 	switch {
 	case historyScore > HistoryHighThreshold:
 		return 0

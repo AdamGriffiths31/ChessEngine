@@ -50,8 +50,18 @@ func (c *cancelAfterEvals) Evaluate(b *board.Board) eval.EvaluationScore {
 
 func TestInterruptedIterationKeepsFinishedRootMove(t *testing.T) {
 	t.Parallel()
-	const fen = "8/p4P1K/rb1N2Bp/p3P3/N3R1P1/1P1k1P2/1Pbrnp2/2R2Q2 w - - 0 1"
-	search := func(evals int) (engine *MinimaxEngine, b *board.Board, result Result, iterationMate bool) {
+	// The window where a finished root move has proven mate but its iteration
+	// has not completed is narrow, and where it falls (or whether a position
+	// has one at all) moves whenever move ordering changes. So try several
+	// mating positions, stepping coarsely until a completed iteration proves
+	// the mate, then finely through the last coarse gap.
+	fens := []string{
+		"8/p4P1K/rb1N2Bp/p3P3/N3R1P1/1P1k1P2/1Pbrnp2/2R2Q2 w - - 0 1",
+		"r1bq1b1r/ppp4p/2n3pn/3kp3/4N3/5Q2/PPPP1PPP/R1B1KB1R w KQ - 0 1",
+		"r1b1kb1r/pppp1ppp/5q2/4n3/3KP3/2N3PN/PPP4P/R1BQ1B1R b kq - 0 1",
+	}
+
+	search := func(fen string, evals int) (engine *MinimaxEngine, b *board.Board, result Result, iterationMate bool) {
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 		engine = NewMinimaxEngine()
@@ -64,27 +74,25 @@ func TestInterruptedIterationKeepsFinishedRootMove(t *testing.T) {
 		return engine, b, result, iterationMate
 	}
 
-	// The window where a finished root move has proven mate but its iteration
-	// has not completed is narrow, and where it falls moves whenever move
-	// ordering changes. Step coarsely until a completed iteration proves the
-	// mate, then step finely through the last coarse gap.
-	const coarse, fine = 5_000, 50
-	for evals := 20_000; evals <= 200_000; evals += coarse {
-		if _, _, _, iterationMate := search(evals); !iterationMate {
-			continue
-		}
-		for e := max(evals-coarse, 1); e < evals; e += fine {
-			engine, b, result, iterationMate := search(e)
-			if iterationMate || result.Score < eval.MateScore-MateDistanceThreshold {
+	const coarse, fine = 2_000, 25
+	for _, fen := range fens {
+		for evals := 500; evals <= 200_000; evals += coarse {
+			if _, _, _, iterationMate := search(fen, evals); !iterationMate {
 				continue
 			}
-			assertLegalMove(t, engine, b, playerFromSide(b.GetSideToMove()), result.BestMove)
-			if pv := result.Stats.PrincipalVariation; len(pv) == 0 || pv[0] != result.BestMove {
-				t.Errorf("PV %v does not start with best move %s", pv, moveString(result.BestMove))
+			for e := max(evals-coarse, 1); e < evals; e += fine {
+				engine, b, result, iterationMate := search(fen, e)
+				if iterationMate || result.Score < eval.MateScore-MateDistanceThreshold {
+					continue
+				}
+				assertLegalMove(t, engine, b, playerFromSide(b.GetSideToMove()), result.BestMove)
+				if pv := result.Stats.PrincipalVariation; len(pv) == 0 || pv[0] != result.BestMove {
+					t.Errorf("PV %v does not start with best move %s", pv, moveString(result.BestMove))
+				}
+				return
 			}
-			return
+			break
 		}
-		break
 	}
 	t.Fatal("no interruption point reported the mate proven by a finished root move")
 }

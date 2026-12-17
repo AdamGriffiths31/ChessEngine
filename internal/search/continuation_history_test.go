@@ -50,3 +50,16 @@ func TestContinuationHistoryStaysBounded(t *testing.T) {
 		t.Fatalf("score after Age = %d, want %d", got, -HistoryMaxScore/HistoryDecayFactor)
 	}
 }
+
+func TestButterflyHistoryStaysBounded(t *testing.T) {
+	t.Parallel()
+	h := NewHistoryTable()
+	move := board.Move{Piece: board.WhiteKnight, From: board.NewSquare(6, 0), To: board.NewSquare(5, 2)}
+
+	for range 1000 {
+		h.Malus(move, 128)
+	}
+	if got := h.GetHistoryScore(move); got < -HistoryMaxScore {
+		t.Fatalf("score %d below %d", got, -HistoryMaxScore)
+	}
+}
