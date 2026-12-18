@@ -58,26 +58,23 @@ func TestParseEPD(t *testing.T) {
 			}
 		})
 	}
-}
 
-func TestParseEPDFile(t *testing.T) {
-	t.Parallel()
-	content := `1R6/1brk2p1/4p2p/p1P1Pp2/P7/6P1/1P4P1/2R3K1 w - - 0 1 bm b8b7
+	t.Run("file skips comments", func(t *testing.T) {
+		content := `1R6/1brk2p1/4p2p/p1P1Pp2/P7/6P1/1P4P1/2R3K1 w - - 0 1 bm b8b7
 4r1k1/p1qr1p2/2pb1Bp1/1p5p/3P1n1R/1B3P2/PP3PK1/2Q4R w - - 0 1 bm c1f4
 # This is a comment line
 r1b2rk1/ppq1bppp/2p1pn2/8/2NP4/2N1P3/PP2BPPP/2RQK2R w K - 0 1 bm e1g1
 `
-
-	positions, err := ParseEPDFile(content)
-	if err != nil {
-		t.Fatalf("ParseEPDFile: %v", err)
-	}
-
-	var got []string
-	for _, p := range positions {
-		got = append(got, p.BestMove)
-	}
-	if want := []string{"b8b7", "c1f4", "e1g1"}; !reflect.DeepEqual(got, want) {
-		t.Errorf("best moves = %v, want %v", got, want)
-	}
+		positions, err := ParseEPDFile(content)
+		if err != nil {
+			t.Fatalf("ParseEPDFile: %v", err)
+		}
+		var got []string
+		for _, p := range positions {
+			got = append(got, p.BestMove)
+		}
+		if want := []string{"b8b7", "c1f4", "e1g1"}; !reflect.DeepEqual(got, want) {
+			t.Errorf("best moves = %v, want %v", got, want)
+		}
+	})
 }

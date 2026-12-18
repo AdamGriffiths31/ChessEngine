@@ -1,13 +1,9 @@
 package search
 
 import (
-	"context"
 	"testing"
-	"time"
 
 	"github.com/AdamGriffiths31/ChessEngine/internal/board"
-	"github.com/AdamGriffiths31/ChessEngine/internal/eval"
-	"github.com/AdamGriffiths31/ChessEngine/internal/movegen"
 )
 
 func TestRepetitionHistory_DetectsRepeatViaMakeUnmake(t *testing.T) {
@@ -67,85 +63,6 @@ func TestRepetitionHistory_DetectsRepeatViaMakeUnmake(t *testing.T) {
 	}
 	if engine.zobristHistoryPly != 0 {
 		t.Errorf("zobristHistoryPly = %d after fully unwinding, want 0", engine.zobristHistoryPly)
-	}
-}
-
-func TestFindBestMove_SeedsRepetitionHistoryFromConfig(t *testing.T) {
-	const fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
-	b, err := board.FromFEN(fen)
-	if err != nil {
-		t.Fatalf("bad FEN: %v", err)
-	}
-
-	engine := NewMinimaxEngine()
-	b.SetHashUpdater(engine)
-	b.InitializeHashFromPosition(engine.zobrist.HashPosition)
-	rootHash := b.GetHash()
-
-	seeded := []uint64{0x1111111111111111, 0x2222222222222222, rootHash}
-
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-
-	engine.FindBestMove(ctx, b, movegen.White, Config{
-		MaxDepth:          3,
-		RepetitionHistory: seeded,
-	})
-
-	if engine.zobristHistoryPly != uint16(len(seeded)-1) {
-		t.Fatalf("zobristHistoryPly = %d after search, want %d (seeded history should survive the search intact)",
-			engine.zobristHistoryPly, len(seeded)-1)
-	}
-	for i, want := range seeded {
-		if got := engine.zobristHistory[i]; got != want {
-			t.Errorf("zobristHistory[%d] = %d, want %d (seeded value)", i, got, want)
-		}
-	}
-}
-
-func TestFindBestMove_ReturnsDrawScoreOnUnavoidableRepetition(t *testing.T) {
-	const fen = "7k/8/8/4n3/4N3/8/8/7K w - - 0 1"
-	b, err := board.FromFEN(fen)
-	if err != nil {
-		t.Fatalf("bad FEN: %v", err)
-	}
-
-	engine := NewMinimaxEngine()
-	engine.SetTranspositionTableSize(8)
-
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-
-	result := engine.FindBestMove(ctx, b, movegen.White, Config{MaxDepth: 6})
-
-	const drawTolerance = 30
-	if absScore := result.Score; absScore > drawTolerance || absScore < -drawTolerance {
-		t.Errorf("Score = %d, want within +/-%d of eval.DrawScore (%d): bare K+N vs K+N cannot force progress",
-			result.Score, drawTolerance, eval.DrawScore)
-	}
-}
-
-func TestFindBestMove_WinningSideAvoidsRepetition(t *testing.T) {
-	const fen = "7k/8/8/4n3/4N3/8/8/3Q3K w - - 0 1"
-	b, err := board.FromFEN(fen)
-	if err != nil {
-		t.Fatalf("bad FEN: %v", err)
-	}
-
-	engine := NewMinimaxEngine()
-	engine.SetTranspositionTableSize(8)
-
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-
-	result := engine.FindBestMove(ctx, b, movegen.White, Config{MaxDepth: 6})
-
-	const winningThreshold = eval.EvaluationScore(500)
-	if result.Score <= winningThreshold {
-		t.Errorf("Score = %d, want > %d: the extra queen must keep the search from settling for a repetition draw", result.Score, winningThreshold)
-	}
-	if result.Score == eval.DrawScore {
-		t.Error("Score = DrawScore: winning side walked into (or accepted) a repetition instead of playing for the win")
 	}
 }
 

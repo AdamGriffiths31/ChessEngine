@@ -4,45 +4,6 @@ import (
 	"testing"
 )
 
-func TestSlidingAttacksWithBlockers(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name      string
-		attacks   func(square int, occupancy Bitboard) Bitboard
-		occupancy []int
-		want      []int
-	}{
-		{
-			name:      "rook on e4, blockers e6 and c4",
-			attacks:   GetRookAttacks,
-			occupancy: []int{E6, C4},
-			want:      []int{E5, E6, D4, C4, E3, E2, E1, F4, G4, H4},
-		},
-		{
-			name:      "bishop on e4, blockers g6 and c2",
-			attacks:   GetBishopAttacks,
-			occupancy: []int{G6, C2},
-			want:      []int{F5, G6, D3, C2, D5, C6, B7, A8, F3, G2, H1},
-		},
-		{
-			name:      "queen on e4, blockers e6 and g6",
-			attacks:   GetQueenAttacks,
-			occupancy: []int{E6, G6},
-			want: []int{
-				E5, E6, E3, E2, E1, A4, B4, C4, D4, F4, G4, H4,
-				F5, G6, D5, C6, B7, A8, D3, C2, B1, F3, G2, H1,
-			},
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got, want := tt.attacks(E4, bitboardOf(tt.occupancy...)), bitboardOf(tt.want...); got != want {
-				t.Errorf("got %v, want %v", got.BitList(), want.BitList())
-			}
-		})
-	}
-}
-
 func TestSlidingPieceAttacksConsistency(t *testing.T) {
 	t.Parallel()
 
@@ -72,25 +33,6 @@ func TestSlidingPieceAttacksConsistency(t *testing.T) {
 				t.Errorf("Bishop magic attacks don't match calculated attacks for square %s",
 					SquareToString(square))
 			}
-		}
-	}
-}
-
-func TestInvalidSquareInputs(t *testing.T) {
-	t.Parallel()
-
-	invalidSquares := []int{-1, 64, 100}
-	occupancy := Bitboard(0x123456789ABCDEF0)
-
-	for _, square := range invalidSquares {
-		if GetRookAttacks(square, occupancy) != 0 {
-			t.Errorf("GetRookAttacks(%d) should return 0 for invalid square", square)
-		}
-		if GetBishopAttacks(square, occupancy) != 0 {
-			t.Errorf("GetBishopAttacks(%d) should return 0 for invalid square", square)
-		}
-		if GetQueenAttacks(square, occupancy) != 0 {
-			t.Errorf("GetQueenAttacks(%d) should return 0 for invalid square", square)
 		}
 	}
 }

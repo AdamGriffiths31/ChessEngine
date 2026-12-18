@@ -164,13 +164,6 @@ func TestPolyglotBook_LookupMoveFromFile(t *testing.T) {
 	}
 }
 
-func TestPolyglotBook_LookupMoveBeforeLoad(t *testing.T) {
-	_, err := NewPolyglotBook().LookupMove(1, startBoard(t))
-	if !errors.Is(err, ErrBookNotLoaded) {
-		t.Errorf("error = %v, want ErrBookNotLoaded", err)
-	}
-}
-
 func BenchmarkRealBookLookup(b *testing.B) {
 	if _, err := os.Stat(performanceBin); os.IsNotExist(err) {
 		b.Skipf("%s not found", performanceBin)

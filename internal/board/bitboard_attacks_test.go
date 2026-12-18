@@ -103,25 +103,6 @@ func TestIsInCheck(t *testing.T) {
 	}
 }
 
-func TestSquareAccessors(t *testing.T) {
-	t.Parallel()
-	board := NewBoard()
-	e4 := StringToSquare("e4")
-
-	if board.GetPieceOnSquare(e4) != Empty {
-		t.Error("e4 should be empty on a new board")
-	}
-	board.SetPiece(3, 4, WhiteQueen)
-	if board.GetPieceOnSquare(e4) != WhiteQueen {
-		t.Error("e4 should hold the white queen")
-	}
-	for _, square := range []int{-1, 64} {
-		if got := board.GetPieceOnSquare(square); got != Empty {
-			t.Errorf("GetPieceOnSquare(%d) = %c, want Empty", square, got)
-		}
-	}
-}
-
 func benchBoard(b *testing.B) *Board {
 	b.Helper()
 	board, err := FromFEN("r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4")

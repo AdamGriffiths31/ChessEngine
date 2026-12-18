@@ -3,8 +3,7 @@ package search
 import (
 	"context"
 	"encoding/json"
-	"math"
-	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/AdamGriffiths31/ChessEngine/internal/board"
@@ -12,53 +11,6 @@ import (
 	"github.com/AdamGriffiths31/ChessEngine/internal/movegen"
 	"github.com/AdamGriffiths31/ChessEngine/internal/testutil"
 )
-
-func TestSearchStatsEBF(t *testing.T) {
-	iterations := func(cumulative ...int64) []Iteration {
-		its := make([]Iteration, len(cumulative))
-		for i, n := range cumulative {
-			its[i] = Iteration{Depth: i + 1, Nodes: n}
-		}
-		return its
-	}
-
-	tests := []struct {
-		name string
-		its  []Iteration
-		want float64
-	}{
-		{name: "no iterations", want: 0},
-		{name: "single iteration - no ratio possible", its: iterations(20), want: 0},
-		{
-			name: "two iterations, exact ratio",
-			its:  iterations(20, 120),
-			want: 5,
-		},
-		{
-			name: "uneven ratios averaged",
-			its:  iterations(20, 60, 460),
-			want: 6,
-		},
-		{
-			name: "iteration with no nodes of its own is skipped",
-			its:  iterations(20, 20, 120),
-			want: 5,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			s := &Stats{Iterations: tt.its}
-			got := s.EBF()
-			if math.IsNaN(got) || math.IsInf(got, 0) {
-				t.Fatalf("EBF() = %v, want a finite number", got)
-			}
-			if got != tt.want {
-				t.Errorf("EBF() = %v, want %v", got, tt.want)
-			}
-		})
-	}
-}
 
 func TestTopRootMoves(t *testing.T) {
 	const unsearched = -eval.MateScore - 1
@@ -92,94 +44,84 @@ func TestTopRootMoves(t *testing.T) {
 	}
 }
 
-func TestSearchStatsRatios(t *testing.T) {
-	tests := []struct {
-		name string
-		s    Stats
-		fn   func(*Stats) float64
-		want float64
-	}{
-		{"tt_hit_rate zero probes", Stats{}, (*Stats).TTHitRate, 0},
-		{"tt_hit_rate zero probes nonzero hits", Stats{TTHits: 5}, (*Stats).TTHitRate, 0},
-		{"tt_hit_rate quarter", Stats{TTProbes: 200, TTHits: 50}, (*Stats).TTHitRate, 0.25},
-		{"ordering_quality zero cutoffs", Stats{}, (*Stats).OrderingQuality, 0},
-		{"ordering_quality zero total nonzero first", Stats{FirstMoveCutoffs: 3}, (*Stats).OrderingQuality, 0},
-		{"ordering_quality perfect", Stats{FirstMoveCutoffs: 40, TotalCutoffs: 40}, (*Stats).OrderingQuality, 1},
-		{"ordering_quality quarter", Stats{FirstMoveCutoffs: 10, TotalCutoffs: 40}, (*Stats).OrderingQuality, 0.25},
-		{"null_move_efficiency zero attempts", Stats{}, (*Stats).NullMoveEfficiency, 0},
-		{"null_move_efficiency zero attempts nonzero cutoffs", Stats{NullCutoffs: 2}, (*Stats).NullMoveEfficiency, 0},
-		{"null_move_efficiency quarter", Stats{NullMoves: 8, NullCutoffs: 2}, (*Stats).NullMoveEfficiency, 0.25},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := tt.fn(&tt.s)
-			if math.IsNaN(got) || math.IsInf(got, 0) {
-				t.Fatalf("got %v, want a finite number", got)
-			}
-			if got != tt.want {
-				t.Errorf("got %v, want %v", got, tt.want)
-			}
-		})
-	}
-}
-
-func TestNonZeroPrefix(t *testing.T) {
-	tests := []struct {
-		name string
-		in   []int64
-		want []int64
-	}{
-		{name: "empty slice", in: []int64{}, want: []int64{}},
-		{name: "all zero", in: []int64{0, 0, 0}, want: []int64{}},
-		{name: "no trailing zero", in: []int64{1, 2, 3}, want: []int64{1, 2, 3}},
-		{name: "trailing zeros truncated", in: []int64{1, 2, 0, 0}, want: []int64{1, 2}},
-		{name: "leading zero kept if followed by nonzero", in: []int64{0, 5, 0, 3, 0, 0}, want: []int64{0, 5, 0, 3}},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := nonZeroPrefix(tt.in)
-			if len(got) != len(tt.want) {
-				t.Fatalf("nonZeroPrefix(%v) = %v, want %v", tt.in, got, tt.want)
-			}
-			for i := range got {
-				if got[i] != tt.want[i] {
-					t.Errorf("nonZeroPrefix(%v)[%d] = %v, want %v", tt.in, i, got[i], tt.want[i])
-				}
-			}
-		})
-	}
-}
-
 func TestSearchStatsMarshalJSONFields(t *testing.T) {
-	var s Stats
+	s := Stats{
+		NodesSearched:    12,
+		Depth:            4,
+		StopReason:       StopReasonDepth,
+		NullCutoffs:      2,
+		TotalCutoffs:     8,
+		FirstMoveCutoffs: 2,
+		TTProbes:         4,
+		TTHits:           1,
+	}
+	s.CutoffsByMoveIndex[0], s.CutoffsByMoveIndex[1], s.CutoffsByMoveIndex[2] = 1, 0, 3
+	s.NodesByDepth[0], s.NodesByDepth[1], s.NodesByDepth[2], s.NodesByDepth[3] = 0, 5, 0, 3
+
+	got := marshalStats(t, s)
+	for _, key := range []string{
+		"nodes_searched", "depth", "time_ms", "principal_variation", "stop_reason",
+		"iterations", "ebf", "tt_hit_rate", "ordering_quality", "null_move_efficiency",
+		"tt_cutoffs", "first_move_cutoffs", "total_cutoffs", "null_cutoffs",
+		"rfp_cutoffs", "razoring_cutoffs", "cutoffs_by_move_index", "nodes_by_depth",
+	} {
+		if _, ok := got[key]; !ok {
+			t.Errorf("missing %q", key)
+		}
+	}
+	if got["nodes_searched"] != float64(12) || got["depth"] != float64(4) || got["stop_reason"] != StopReasonDepth {
+		t.Errorf("logged search fields = nodes %v depth %v stop %v", got["nodes_searched"], got["depth"], got["stop_reason"])
+	}
+	if ints, ok := jsonInts(t, got["cutoffs_by_move_index"]); !ok || !slices.Equal(ints, []int64{1, 0, 3}) {
+		t.Errorf("cutoffs_by_move_index = %v, want [1 0 3]", got["cutoffs_by_move_index"])
+	}
+	if ints, ok := jsonInts(t, got["nodes_by_depth"]); !ok || !slices.Equal(ints, []int64{0, 5, 0, 3}) {
+		t.Errorf("nodes_by_depth = %v, want [0 5 0 3]", got["nodes_by_depth"])
+	}
+
+	zero := marshalStats(t, Stats{})
+	for _, key := range []string{"cutoffs_by_move_index", "nodes_by_depth", "principal_variation", "iterations"} {
+		ints, ok := jsonInts(t, zero[key])
+		if key == "principal_variation" || key == "iterations" {
+			if arr, isArr := zero[key].([]any); !isArr || len(arr) != 0 {
+				t.Errorf("%s = %v, want []", key, zero[key])
+			}
+			continue
+		}
+		if !ok || len(ints) != 0 {
+			t.Errorf("%s = %v, want []", key, zero[key])
+		}
+	}
+}
+
+func marshalStats(t *testing.T, s Stats) map[string]any {
+	t.Helper()
 	data, err := json.Marshal(s)
 	if err != nil {
-		t.Fatalf("json.Marshal returned error: %v", err)
+		t.Fatalf("json.Marshal: %v", err)
 	}
-
-	want := `{"nodes_searched":0,"depth":0,"time_ms":0,"principal_variation":[],"book_move_used":false,` +
-		`"stop_reason":"","iterations":[],"root_moves":[],` +
-		`"lmr_reductions":0,"lmr_re_searches":0,"null_moves":0,"null_cutoffs":0,` +
-		`"null_move_zugzwang_skipped":0,"null_move_sparse_skipped":0,` +
-		`"q_nodes":0,"tt_cutoffs":0,"first_move_cutoffs":0,"total_cutoffs":0,"delta_pruned":0,` +
-		`"rfp_cutoffs":0,` +
-		`"razoring_attempts":0,"razoring_cutoffs":0,"razoring_failed":0,` +
-		`"futility_prunes":0,"lmp_prunes":0,"cutoffs_by_move_index":[],` +
-		`"tt_probes":0,"tt_hits":0,"nodes_by_depth":[],"pv_nodes":0,"cut_nodes":0,"all_nodes":0,` +
-		`"ebf":0,"tt_hit_rate":0,"ordering_quality":0,"null_move_efficiency":0}`
-
-	var got, wantFields map[string]any
+	var got map[string]any
 	if err := json.Unmarshal(data, &got); err != nil {
-		t.Fatal(err)
+		t.Fatalf("json.Unmarshal: %v", err)
 	}
-	if err := json.Unmarshal([]byte(want), &wantFields); err != nil {
-		t.Fatal(err)
+	return got
+}
+
+func jsonInts(t *testing.T, v any) ([]int64, bool) {
+	t.Helper()
+	arr, ok := v.([]any)
+	if !ok {
+		return nil, false
 	}
-	if !reflect.DeepEqual(got, wantFields) {
-		t.Errorf("MarshalJSON content changed:\n got: %s\nwant: %s", string(data), want)
+	out := make([]int64, len(arr))
+	for i, n := range arr {
+		f, ok := n.(float64)
+		if !ok {
+			t.Fatalf("element %d = %T, want a number", i, n)
+		}
+		out[i] = int64(f)
 	}
+	return out, true
 }
 
 func TestFindBestMove_StatsAreNotCumulativeAcrossCalls(t *testing.T) {

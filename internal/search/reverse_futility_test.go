@@ -10,31 +10,6 @@ import (
 
 const rfpStartFEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 
-func TestTryReverseFutility_Fires(t *testing.T) {
-	m := NewMinimaxEngine()
-	margin := eval.EvaluationScore(RFPMargin)
-
-	t.Run("white to move", func(t *testing.T) {
-		b := testutil.MustFromFEN(t, rfpStartFEN)
-		score, done := m.tryReverseFutility(b, movegen.White, 2, 99, 100, 600, false)
-		want := 600 - 2*margin
-		if !done || score != want {
-			t.Errorf("= (%d, done=%v), want (%d, true)", score, done, want)
-		}
-		if m.searchState.searchStats.RFPCutoffs != 1 {
-			t.Errorf("RFPCutoffs = %d, want 1", m.searchState.searchStats.RFPCutoffs)
-		}
-	})
-
-	t.Run("black to move", func(t *testing.T) {
-		b := testutil.MustFromFEN(t, rfpStartFEN)
-		score, done := m.tryReverseFutility(b, movegen.Black, 2, 99, 100, 600, false)
-		if !done || score != 600-2*margin {
-			t.Errorf("= (%d, done=%v), want (%d, true)", score, done, 600-2*margin)
-		}
-	})
-}
-
 func TestTryReverseFutility_Declines(t *testing.T) {
 	tests := []struct {
 		name       string

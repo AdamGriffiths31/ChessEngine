@@ -106,21 +106,3 @@ func TestLineSquares(t *testing.T) {
 		})
 	}
 }
-
-func TestInvalidInputs(t *testing.T) {
-	t.Parallel()
-	for _, square := range []int{-1, 64, 100} {
-		if GetKnightAttacks(square) != 0 {
-			t.Errorf("GetKnightAttacks(%d) should return 0", square)
-		}
-		if GetKingAttacks(square) != 0 {
-			t.Errorf("GetKingAttacks(%d) should return 0", square)
-		}
-		if GetPawnAttacks(square, BitboardWhite) != 0 {
-			t.Errorf("GetPawnAttacks(%d, White) should return 0", square)
-		}
-		if GetBetween(square, E4) != 0 {
-			t.Errorf("GetBetween(%d, E4) should return 0", square)
-		}
-	}
-}

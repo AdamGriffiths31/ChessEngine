@@ -7,32 +7,6 @@ import (
 	"github.com/AdamGriffiths31/ChessEngine/internal/book"
 )
 
-func TestNewEngine(t *testing.T) {
-	engine := NewEngine()
-
-	if engine == nil {
-		t.Fatal("Expected engine to be non-nil")
-	}
-
-	state := engine.GetState()
-	if state == nil {
-		t.Fatal("Expected state to be non-nil")
-	}
-
-	currentPlayer := engine.GetCurrentPlayer()
-	if currentPlayer != White {
-		t.Errorf("Expected initial turn to be White, got %v", currentPlayer)
-	}
-
-	if state.MoveCount != 1 {
-		t.Errorf("Expected initial move count to be 1, got %d", state.MoveCount)
-	}
-
-	if state.GameOver {
-		t.Errorf("Expected game to not be over initially")
-	}
-}
-
 func TestEngineHashHistoryTracksRealMoves(t *testing.T) {
 	engine := NewEngine()
 

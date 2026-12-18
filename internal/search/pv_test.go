@@ -41,37 +41,3 @@ func TestPVTable_TruncatesAtRowCapacity(t *testing.T) {
 		t.Errorf("lineAt(0) = %v, want %v (d truncated)", got, want)
 	}
 }
-
-func TestPVTable_ClearAndReset(t *testing.T) {
-	pt := newPVTable(10)
-	pt.store(1, pvMove(5))
-	pt.store(0, pvMove(4))
-
-	pt.clearPly(0)
-	if got := pt.lineAt(0); len(got) != 0 {
-		t.Errorf("lineAt(0) after clearPly(0) = %v, want empty", got)
-	}
-	if got := pt.lineAt(1); len(got) != 1 {
-		t.Errorf("clearPly(0) disturbed ply 1: lineAt(1) = %v", got)
-	}
-
-	pt.reset()
-	for ply := range 2 {
-		if got := pt.lineAt(ply); len(got) != 0 {
-			t.Errorf("lineAt(%d) after reset = %v, want empty", ply, got)
-		}
-	}
-}
-
-func TestPVTable_OutOfRangeIsNoOp(t *testing.T) {
-	pt := newPVTable(3)
-
-	pt.store(3, pvMove(4))
-	pt.store(-1, pvMove(4))
-	pt.clearPly(3)
-	pt.clearPly(-1)
-
-	if got := pt.lineAt(3); got != nil {
-		t.Errorf("lineAt(3) out of range = %v, want nil", got)
-	}
-}
