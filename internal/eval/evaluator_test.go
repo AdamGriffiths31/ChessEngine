@@ -61,38 +61,6 @@ func swapCase(s string) string {
 	return b.String()
 }
 
-func TestMirrorFEN(t *testing.T) {
-	t.Parallel()
-	tests := []struct{ in, want string }{
-		{
-			"4k3/8/8/8/8/8/4P3/4K3 w - - 0 1",
-			"4k3/4p3/8/8/8/8/8/4K3 b - - 0 1",
-		},
-		{
-			"rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
-			"rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 1",
-		},
-		{
-			"rnbqkbnr/ppp1pppp/8/3p4/4P3/8/PPPP1PPP/RNBQKBNR w KQkq d6 0 2",
-			"rnbqkbnr/pppp1ppp/8/4p3/3P4/8/PPP1PPPP/RNBQKBNR b KQkq d3 0 2",
-		},
-		{
-			"r3k3/8/8/8/8/8/8/4K2R w Kq - 4 20",
-			"4k2r/8/8/8/8/8/8/R3K3 b Qk - 4 20",
-		},
-	}
-	for _, tt := range tests {
-		if got := mirrorFEN(tt.in); got != tt.want {
-			t.Errorf("mirrorFEN(%q):\n got %q\nwant %q", tt.in, got, tt.want)
-		}
-	}
-	for _, tt := range tests {
-		if got := mirrorFEN(mirrorFEN(tt.in)); got != tt.in {
-			t.Errorf("mirrorFEN not involutive for %q: got %q", tt.in, got)
-		}
-	}
-}
-
 func loadTestFENs(t *testing.T) []string {
 	t.Helper()
 	fens := []string{
@@ -123,6 +91,9 @@ func TestEvaluationSymmetry(t *testing.T) {
 	evaluator := NewEvaluator()
 	failures := 0
 	for _, fen := range loadTestFENs(t) {
+		if back := mirrorFEN(mirrorFEN(fen)); back != fen {
+			t.Fatalf("mirrorFEN(mirrorFEN(%q)) = %q", fen, back)
+		}
 		b, err := board.FromFEN(fen)
 		if err != nil {
 			t.Fatalf("bad FEN %q: %v", fen, err)

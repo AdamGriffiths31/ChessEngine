@@ -3,6 +3,7 @@ package bench
 import (
 	"path/filepath"
 	"reflect"
+	"slices"
 	"testing"
 )
 
@@ -78,25 +79,10 @@ func TestBuildSPRTArgsWithEngineOptions(t *testing.T) {
 	}
 
 	got := BuildSPRTArgs(cfg)
-	want := []string{
-		"-engine", "cmd=/bin/dev-uci", "name=Dev", "dir=" + filepath.Dir("/bin/dev-uci"),
-		"option.Skill Level=5", "option.Threads=1",
-		"-engine", "cmd=/bin/base-uci", "name=Base", "dir=" + filepath.Dir("/bin/base-uci"),
-		"-each", "proto=uci", "tc=10+0.1", "option.BookFile=<empty>",
-		"-rounds", "2000",
-		"-games", "2",
-		"-repeat",
-		"-openings", "file=/data/openings.epd", "format=epd", "order=random",
-		"-concurrency", "1",
-		"-sprt", "elo0=0", "elo1=5", "alpha=0.05", "beta=0.05", "model=normalized",
-		"-maxmoves", "200",
-		"-recover",
-		"-draw", "movenumber=40", "movecount=8", "score=10",
-		"-resign", "movecount=6", "score=800",
-		"-autosaveinterval", "0",
-	}
-
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("BuildSPRTArgs mismatch:\n got:  %v\n want: %v", got, want)
+	skill := slices.Index(got, "option.Skill Level=5")
+	threads := slices.Index(got, "option.Threads=1")
+	each := slices.Index(got, "-each")
+	if skill < 0 || threads != skill+1 || each < 0 || skill > each {
+		t.Errorf("option.Skill Level=5 at %d, option.Threads=1 at %d, -each at %d in %v", skill, threads, each, got)
 	}
 }

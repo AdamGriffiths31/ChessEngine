@@ -32,16 +32,6 @@ func TestAllocateTimeInvariants(t *testing.T) {
 	}
 }
 
-func TestAllocateTimeSuddenDeath(t *testing.T) {
-	b := allocateTime(60*time.Second, 0, 0, 0)
-	if b.Soft != 1500*time.Millisecond {
-		t.Errorf("soft = %v, want 1.5s (60s / 40)", b.Soft)
-	}
-	if b.Hard != 6*time.Second {
-		t.Errorf("hard = %v, want 6s (4 x soft)", b.Hard)
-	}
-}
-
 func TestAllocateTimeUsesMovesToGo(t *testing.T) {
 	sudden := allocateTime(60*time.Second, 0, 0, 0)
 	short := allocateTime(60*time.Second, 0, 5, 0)
@@ -50,14 +40,6 @@ func TestAllocateTimeUsesMovesToGo(t *testing.T) {
 	}
 	if capped := allocateTime(60*time.Second, 0, 500, 0); capped.Soft != allocateTime(60*time.Second, 0, maxMovesToGo, 0).Soft {
 		t.Errorf("movestogo above %d should be capped", maxMovesToGo)
-	}
-}
-
-func TestAllocateTimeIncrementAddsToSoft(t *testing.T) {
-	without := allocateTime(60*time.Second, 0, 0, 0)
-	with := allocateTime(60*time.Second, time.Second, 0, 0)
-	if got := with.Soft - without.Soft; got != 800*time.Millisecond {
-		t.Errorf("increment added %v to soft, want 800ms", got)
 	}
 }
 

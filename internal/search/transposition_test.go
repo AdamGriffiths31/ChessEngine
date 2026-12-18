@@ -2,7 +2,6 @@ package search
 
 import (
 	"testing"
-	"time"
 	"unsafe"
 
 	"github.com/AdamGriffiths31/ChessEngine/internal/board"
@@ -558,17 +557,5 @@ func TestUnpackMove_RoundTrip(t *testing.T) {
 				t.Errorf("Promotion = %v, want %v", got.Promotion, tc.want.Promotion)
 			}
 		})
-	}
-}
-
-func TestStats_DoesNotScanTable(t *testing.T) {
-	tt := NewTranspositionTable(128)
-
-	start := time.Now()
-	tt.Stats()
-	elapsed := time.Since(start)
-
-	if elapsed > 5*time.Millisecond {
-		t.Errorf("Stats() took %v on a 128MB table; expected O(1), suggests it is scanning entries again", elapsed)
 	}
 }

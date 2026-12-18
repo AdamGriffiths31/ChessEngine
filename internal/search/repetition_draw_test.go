@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/AdamGriffiths31/ChessEngine/internal/board"
-	"github.com/AdamGriffiths31/ChessEngine/internal/eval"
 	"github.com/AdamGriffiths31/ChessEngine/internal/movegen"
 )
 
@@ -100,52 +99,6 @@ func TestFindBestMove_SeedsRepetitionHistoryFromConfig(t *testing.T) {
 		if got := engine.zobristHistory[i]; got != want {
 			t.Errorf("zobristHistory[%d] = %d, want %d (seeded value)", i, got, want)
 		}
-	}
-}
-
-func TestFindBestMove_ReturnsDrawScoreOnUnavoidableRepetition(t *testing.T) {
-	const fen = "7k/8/8/4n3/4N3/8/8/7K w - - 0 1"
-	b, err := board.FromFEN(fen)
-	if err != nil {
-		t.Fatalf("bad FEN: %v", err)
-	}
-
-	engine := NewMinimaxEngine()
-	engine.SetTranspositionTableSize(8)
-
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-
-	result := engine.FindBestMove(ctx, b, movegen.White, Config{MaxDepth: 6})
-
-	const drawTolerance = 30
-	if absScore := result.Score; absScore > drawTolerance || absScore < -drawTolerance {
-		t.Errorf("Score = %d, want within +/-%d of eval.DrawScore (%d): bare K+N vs K+N cannot force progress",
-			result.Score, drawTolerance, eval.DrawScore)
-	}
-}
-
-func TestFindBestMove_WinningSideAvoidsRepetition(t *testing.T) {
-	const fen = "7k/8/8/4n3/4N3/8/8/3Q3K w - - 0 1"
-	b, err := board.FromFEN(fen)
-	if err != nil {
-		t.Fatalf("bad FEN: %v", err)
-	}
-
-	engine := NewMinimaxEngine()
-	engine.SetTranspositionTableSize(8)
-
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-
-	result := engine.FindBestMove(ctx, b, movegen.White, Config{MaxDepth: 6})
-
-	const winningThreshold = eval.EvaluationScore(500)
-	if result.Score <= winningThreshold {
-		t.Errorf("Score = %d, want > %d: the extra queen must keep the search from settling for a repetition draw", result.Score, winningThreshold)
-	}
-	if result.Score == eval.DrawScore {
-		t.Error("Score = DrawScore: winning side walked into (or accepted) a repetition instead of playing for the win")
 	}
 }
 

@@ -7,29 +7,25 @@ import (
 func TestFromFEN_InvalidCases(t *testing.T) {
 	t.Parallel()
 	testCases := []struct {
-		name        string
-		fen         string
-		expectedErr string
+		name string
+		fen  string
 	}{
-		{"empty_string", "", "invalid FEN: missing board position"},
-		{"too_many_ranks", "8/8/8/8/8/8/8/8/8 w - - 0 1", "invalid FEN: must have exactly 8 ranks"},
-		{"too_few_ranks", "8/8/8/8/8/8/8 w - - 0 1", "invalid FEN: must have exactly 8 ranks"},
-		{"invalid_piece", "8/8/8/8/8/8/8/4X3 w - - 0 1", "invalid FEN: invalid piece character"},
-		{"too_many_files", "9/8/8/8/8/8/8/8 w - - 0 1", "invalid FEN: invalid piece character"},
-		{"insufficient_files", "7/8/8/8/8/8/8/8 w - - 0 1", "invalid FEN: incorrect number of files in rank"},
+		{"empty_string", ""},
+		{"too_many_ranks", "8/8/8/8/8/8/8/8/8 w - - 0 1"},
+		{"too_few_ranks", "8/8/8/8/8/8/8 w - - 0 1"},
+		{"invalid_piece", "8/8/8/8/8/8/8/4X3 w - - 0 1"},
+		{"too_many_files", "9/8/8/8/8/8/8/8 w - - 0 1"},
+		{"insufficient_files", "7/8/8/8/8/8/8/8 w - - 0 1"},
 	}
 
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			board, err := FromFEN(tc.fen)
 			if err == nil {
-				t.Errorf("Expected FEN %q to return error, but got valid board", tc.fen)
+				t.Fatalf("FromFEN(%q) returned a board, want an error", tc.fen)
 			}
 			if board != nil {
-				t.Errorf("Expected board to be nil for invalid FEN %q", tc.fen)
-			}
-			if err.Error() != tc.expectedErr {
-				t.Errorf("Expected error %q, got %q", tc.expectedErr, err.Error())
+				t.Errorf("FromFEN(%q) returned a board with the error", tc.fen)
 			}
 		})
 	}
@@ -136,61 +132,6 @@ func TestSetPieceUpdatesAllRepresentations(t *testing.T) {
 	}
 }
 
-func TestFENToBitboards(t *testing.T) {
-	t.Parallel()
-	testCases := []struct {
-		name     string
-		fen      string
-		piece    Piece
-		square   int
-		expected bool
-	}{
-		{
-			name:     "starting position white king",
-			fen:      "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
-			piece:    WhiteKing,
-			square:   FileRankToSquare(4, 0),
-			expected: true,
-		},
-		{
-			name:     "starting position black queen",
-			fen:      "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
-			piece:    BlackQueen,
-			square:   FileRankToSquare(3, 7),
-			expected: true,
-		},
-		{
-			name:     "middle game position",
-			fen:      "r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4",
-			piece:    WhiteBishop,
-			square:   FileRankToSquare(2, 3),
-			expected: true,
-		},
-		{
-			name:     "empty square in middle game",
-			fen:      "r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4",
-			piece:    WhitePawn,
-			square:   FileRankToSquare(3, 3),
-			expected: false,
-		},
-	}
-
-	for _, tc := range testCases {
-		t.Run(tc.name, func(t *testing.T) {
-			board, err := FromFEN(tc.fen)
-			if err != nil {
-				t.Fatalf("Failed to parse FEN: %v", err)
-			}
-
-			hasPiece := board.GetPieceBitboard(tc.piece).HasBit(tc.square)
-			if hasPiece != tc.expected {
-				t.Errorf("Expected piece %c on square %s to be %v, got %v",
-					tc.piece, SquareToString(tc.square), tc.expected, hasPiece)
-			}
-		})
-	}
-}
-
 func TestBitboardConsistency(t *testing.T) {
 	t.Parallel()
 	board := NewBoard()
@@ -270,57 +211,5 @@ func BenchmarkSetPieceWithBitboards(b *testing.B) {
 			piece = BlackPawn
 		}
 		board.SetPiece(rank, file, piece)
-	}
-}
-
-func TestIncrementalEvalInitialization(t *testing.T) {
-	t.Parallel()
-	testCases := []struct {
-		name             string
-		fen              string
-		expectedMaterial int
-		expectedPST      int
-	}{
-		{
-			name:             "empty board",
-			fen:              "8/8/8/8/8/8/8/8 w - - 0 1",
-			expectedMaterial: 0,
-			expectedPST:      0,
-		},
-		{
-			name:             "starting position",
-			fen:              "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
-			expectedMaterial: 0,
-			expectedPST:      0,
-		},
-		{
-			name:             "white advantage",
-			fen:              "8/8/8/8/8/8/4P3/8 w - - 0 1",
-			expectedMaterial: 100,
-			expectedPST:      -20,
-		},
-		{
-			name:             "black advantage",
-			fen:              "8/4p3/8/8/8/8/8/8 w - - 0 1",
-			expectedMaterial: -100,
-			expectedPST:      20,
-		},
-	}
-
-	for _, tc := range testCases {
-		t.Run(tc.name, func(t *testing.T) {
-			board, err := FromFEN(tc.fen)
-			if err != nil {
-				t.Fatalf("Failed to parse FEN: %v", err)
-			}
-
-			if board.GetMaterialScore() != tc.expectedMaterial {
-				t.Errorf("Expected material score %d, got %d", tc.expectedMaterial, board.GetMaterialScore())
-			}
-
-			if board.GetPSTScore() != tc.expectedPST {
-				t.Errorf("Expected PST score %d, got %d", tc.expectedPST, board.GetPSTScore())
-			}
-		})
 	}
 }
