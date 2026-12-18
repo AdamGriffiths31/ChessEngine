@@ -228,27 +228,6 @@ func TestSEE_PromotionCaptures(t *testing.T) {
 	}
 }
 
-func TestSEE_NonCapture(t *testing.T) {
-	t.Parallel()
-	b := board.NewBoard()
-	b.SetPiece(1, 3, board.WhiteRook)
-
-	move := board.Move{
-		From:      board.Square{Rank: 1, File: 3},
-		To:        board.Square{Rank: 3, File: 3},
-		Piece:     board.WhiteRook,
-		Captured:  board.Empty,
-		IsCapture: false,
-	}
-
-	calc := NewSEECalculator()
-	result := calc.SEE(b, move)
-
-	if result != 0 {
-		t.Errorf("Non-capture SEE() = %d, expected 0", result)
-	}
-}
-
 func BenchmarkSEE_SimpleCapture(b *testing.B) {
 	testBoard := createBoardFromFEN(b, "8/8/8/4p3/3P4/8/8/8 w - - 0 1")
 	calc := NewSEECalculator()

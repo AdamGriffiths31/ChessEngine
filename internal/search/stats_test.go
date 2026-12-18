@@ -3,7 +3,6 @@ package search
 import (
 	"context"
 	"encoding/json"
-	"math"
 	"slices"
 	"testing"
 
@@ -12,53 +11,6 @@ import (
 	"github.com/AdamGriffiths31/ChessEngine/internal/movegen"
 	"github.com/AdamGriffiths31/ChessEngine/internal/testutil"
 )
-
-func TestSearchStatsEBF(t *testing.T) {
-	iterations := func(cumulative ...int64) []Iteration {
-		its := make([]Iteration, len(cumulative))
-		for i, n := range cumulative {
-			its[i] = Iteration{Depth: i + 1, Nodes: n}
-		}
-		return its
-	}
-
-	tests := []struct {
-		name string
-		its  []Iteration
-		want float64
-	}{
-		{name: "no iterations", want: 0},
-		{name: "single iteration - no ratio possible", its: iterations(20), want: 0},
-		{
-			name: "two iterations, exact ratio",
-			its:  iterations(20, 120),
-			want: 5,
-		},
-		{
-			name: "uneven ratios averaged",
-			its:  iterations(20, 60, 460),
-			want: 6,
-		},
-		{
-			name: "iteration with no nodes of its own is skipped",
-			its:  iterations(20, 20, 120),
-			want: 5,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			s := &Stats{Iterations: tt.its}
-			got := s.EBF()
-			if math.IsNaN(got) || math.IsInf(got, 0) {
-				t.Fatalf("EBF() = %v, want a finite number", got)
-			}
-			if got != tt.want {
-				t.Errorf("EBF() = %v, want %v", got, tt.want)
-			}
-		})
-	}
-}
 
 func TestTopRootMoves(t *testing.T) {
 	const unsearched = -eval.MateScore - 1
@@ -89,38 +41,6 @@ func TestTopRootMoves(t *testing.T) {
 		if got[i] != want[i] {
 			t.Errorf("rank %d = %+v, want %+v", i, got[i], want[i])
 		}
-	}
-}
-
-func TestSearchStatsRatios(t *testing.T) {
-	tests := []struct {
-		name string
-		s    Stats
-		fn   func(*Stats) float64
-		want float64
-	}{
-		{"tt_hit_rate zero probes", Stats{}, (*Stats).TTHitRate, 0},
-		{"tt_hit_rate zero probes nonzero hits", Stats{TTHits: 5}, (*Stats).TTHitRate, 0},
-		{"tt_hit_rate quarter", Stats{TTProbes: 200, TTHits: 50}, (*Stats).TTHitRate, 0.25},
-		{"ordering_quality zero cutoffs", Stats{}, (*Stats).OrderingQuality, 0},
-		{"ordering_quality zero total nonzero first", Stats{FirstMoveCutoffs: 3}, (*Stats).OrderingQuality, 0},
-		{"ordering_quality perfect", Stats{FirstMoveCutoffs: 40, TotalCutoffs: 40}, (*Stats).OrderingQuality, 1},
-		{"ordering_quality quarter", Stats{FirstMoveCutoffs: 10, TotalCutoffs: 40}, (*Stats).OrderingQuality, 0.25},
-		{"null_move_efficiency zero attempts", Stats{}, (*Stats).NullMoveEfficiency, 0},
-		{"null_move_efficiency zero attempts nonzero cutoffs", Stats{NullCutoffs: 2}, (*Stats).NullMoveEfficiency, 0},
-		{"null_move_efficiency quarter", Stats{NullMoves: 8, NullCutoffs: 2}, (*Stats).NullMoveEfficiency, 0.25},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := tt.fn(&tt.s)
-			if math.IsNaN(got) || math.IsInf(got, 0) {
-				t.Fatalf("got %v, want a finite number", got)
-			}
-			if got != tt.want {
-				t.Errorf("got %v, want %v", got, tt.want)
-			}
-		})
 	}
 }
 

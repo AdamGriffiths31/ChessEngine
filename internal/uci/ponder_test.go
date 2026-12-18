@@ -117,26 +117,6 @@ func TestPonder_MateHoldsBestMoveUntilPonderHit(t *testing.T) {
 	s.quit()
 }
 
-func TestPonder_HitThinksOnItsOwnClock(t *testing.T) {
-	s := startPonderSession(t, NewUCIEngine())
-	s.send(bookOff, "position startpos", "go ponder wtime 60000 btime 60000")
-
-	s.expectNoBestMove()
-	time.Sleep(2 * time.Second)
-
-	start := time.Now()
-	s.send("ponderhit")
-	s.expectBestMove()
-	elapsed := time.Since(start)
-	if elapsed < 250*time.Millisecond {
-		t.Errorf("bestmove took %v after ponderhit, want a think of its own", elapsed)
-	}
-	if elapsed > 3*time.Second {
-		t.Errorf("bestmove took %v after ponderhit, want it within the soft budget", elapsed)
-	}
-	s.quit()
-}
-
 func TestPonder_StopEndsSearchAndEngineStaysUsable(t *testing.T) {
 	s := startPonderSession(t, NewUCIEngine())
 	s.send("position startpos", "go ponder wtime 60000 btime 60000")

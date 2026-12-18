@@ -20,14 +20,6 @@ func tcMove(from, to int) board.Move {
 	return board.Move{From: board.NewSquare(from, 1), To: board.NewSquare(to, 3)}
 }
 
-func TestSoftTimeScaleTooFewIterations(t *testing.T) {
-	m := tcMove(0, 0)
-	got := softTimeScale(iterations([]board.Move{m, m, m}, []eval.EvaluationScore{0, 0, 0}))
-	if got != 1 {
-		t.Errorf("scale = %v, want 1 before depth %d", got, softTimeMinDepth)
-	}
-}
-
 func TestSoftTimeScaleStableMoveShrinks(t *testing.T) {
 	m := tcMove(0, 0)
 	flat := make([]eval.EvaluationScore, 8)

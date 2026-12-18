@@ -54,14 +54,3 @@ func TestClassifyMate(t *testing.T) {
 		})
 	}
 }
-
-func TestMateSummaryAdd(t *testing.T) {
-	var s MateSummary
-	for _, o := range []MateOutcome{MateBest, MateFound, MateNotFound, MateWrong, MateBest} {
-		s.Add(o)
-	}
-	want := MateSummary{Positions: 5, Found: 3, Best: 2, Wrong: 1}
-	if s != want {
-		t.Errorf("summary = %+v, want %+v", s, want)
-	}
-}

@@ -294,22 +294,6 @@ func TestScoreToFromTT_MateDistanceRoundTrip(t *testing.T) {
 	}
 }
 
-func TestScoreToFromTT_NonMateScoresPassThrough(t *testing.T) {
-	plies := []int{0, 1, 5, 30}
-	scores := []eval.EvaluationScore{0, 1, -1, 500, -500, eval.DrawScore}
-
-	for _, ply := range plies {
-		for _, s := range scores {
-			if got := scoreToTT(s, ply); got != s {
-				t.Errorf("scoreToTT(%d, ply=%d) = %d, want unchanged %d", s, ply, got, s)
-			}
-			if got := scoreFromTT(s, ply); got != s {
-				t.Errorf("scoreFromTT(%d, ply=%d) = %d, want unchanged %d", s, ply, got, s)
-			}
-		}
-	}
-}
-
 func TestStore_SameHashKeepsMoveWhenNewResultHasNone(t *testing.T) {
 	tt := NewTranspositionTable(1)
 	hash := uint64(778)

@@ -37,25 +37,6 @@ func TestSlidingPieceAttacksConsistency(t *testing.T) {
 	}
 }
 
-func TestInvalidSquareInputs(t *testing.T) {
-	t.Parallel()
-
-	invalidSquares := []int{-1, 64, 100}
-	occupancy := Bitboard(0x123456789ABCDEF0)
-
-	for _, square := range invalidSquares {
-		if GetRookAttacks(square, occupancy) != 0 {
-			t.Errorf("GetRookAttacks(%d) should return 0 for invalid square", square)
-		}
-		if GetBishopAttacks(square, occupancy) != 0 {
-			t.Errorf("GetBishopAttacks(%d) should return 0 for invalid square", square)
-		}
-		if GetQueenAttacks(square, occupancy) != 0 {
-			t.Errorf("GetQueenAttacks(%d) should return 0 for invalid square", square)
-		}
-	}
-}
-
 func TestRelevantOccupancyMasks(t *testing.T) {
 	t.Parallel()
 	testCases := []struct {

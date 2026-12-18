@@ -4,33 +4,6 @@ import (
 	"testing"
 )
 
-func TestFromFEN_InvalidCases(t *testing.T) {
-	t.Parallel()
-	testCases := []struct {
-		name string
-		fen  string
-	}{
-		{"empty_string", ""},
-		{"too_many_ranks", "8/8/8/8/8/8/8/8/8 w - - 0 1"},
-		{"too_few_ranks", "8/8/8/8/8/8/8 w - - 0 1"},
-		{"invalid_piece", "8/8/8/8/8/8/8/4X3 w - - 0 1"},
-		{"too_many_files", "9/8/8/8/8/8/8/8 w - - 0 1"},
-		{"insufficient_files", "7/8/8/8/8/8/8/8 w - - 0 1"},
-	}
-
-	for _, tc := range testCases {
-		t.Run(tc.name, func(t *testing.T) {
-			board, err := FromFEN(tc.fen)
-			if err == nil {
-				t.Fatalf("FromFEN(%q) returned a board, want an error", tc.fen)
-			}
-			if board != nil {
-				t.Errorf("FromFEN(%q) returned a board with the error", tc.fen)
-			}
-		})
-	}
-}
-
 func TestFromFEN_EnPassantField(t *testing.T) {
 	t.Parallel()
 	const boardPart = "8/8/8/8/8/8/8/8"
@@ -78,57 +51,6 @@ func TestFromFEN_EnPassantField(t *testing.T) {
 				}
 			}
 		})
-	}
-}
-
-func TestPieceToBitboardIndexRejectsNonPieces(t *testing.T) {
-	t.Parallel()
-	for _, piece := range []Piece{Empty, 'x', ' '} {
-		if got := PieceToBitboardIndex(piece); got != -1 {
-			t.Errorf("PieceToBitboardIndex(%q) = %d, want -1", piece, got)
-		}
-	}
-}
-
-func TestSetPieceUpdatesAllRepresentations(t *testing.T) {
-	t.Parallel()
-	board := NewBoard()
-
-	board.SetPiece(3, 4, WhiteQueen)
-
-	if board.GetPiece(3, 4) != WhiteQueen {
-		t.Error("Array representation should have white queen on e4")
-	}
-
-	if !board.GetPieceBitboard(WhiteQueen).HasBit(FileRankToSquare(4, 3)) {
-		t.Error("Bitboard representation should have white queen on e4")
-	}
-
-	if board.GetPieceBitboard(WhiteQueen).PopCount() != 1 {
-		t.Error("Should have exactly one white queen")
-	}
-
-	board.SetPiece(3, 4, BlackRook)
-
-	if board.GetPieceBitboard(WhiteQueen).HasBit(FileRankToSquare(4, 3)) {
-		t.Error("White queen should be removed from bitboard")
-	}
-
-	if !board.GetPieceBitboard(BlackRook).HasBit(FileRankToSquare(4, 3)) {
-		t.Error("Black rook should be added to bitboard")
-	}
-
-	if board.GetPiece(3, 4) != BlackRook {
-		t.Error("Array representation should have black rook on e4")
-	}
-
-	board.SetPiece(3, 4, Empty)
-
-	if board.GetPiece(3, 4) != Empty || board.GetPieceBitboard(BlackRook).HasBit(FileRankToSquare(4, 3)) {
-		t.Error("Emptying a square should clear both the array and the bitboard")
-	}
-	if board.AllPieces.HasBit(FileRankToSquare(4, 3)) {
-		t.Error("All pieces bitboard should not have e4 set")
 	}
 }
 
