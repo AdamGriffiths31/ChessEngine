@@ -1,8 +1,8 @@
-name: Nightly
+name: Every 3 days
 
 on:
   schedule:
-    - cron: "0 6 * * *"
+    - cron: "0 6 */3 * *"
   workflow_dispatch:
 
 permissions:
