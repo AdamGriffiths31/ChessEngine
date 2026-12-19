@@ -33,9 +33,7 @@ const (
 // Engine wraps the chess engine with UCI protocol support.
 type Engine struct {
 	engine           *game.Engine
-	aiEngine         search.Engine
-	converter        *MoveConverter
-	protocol         *ProtocolHandler
+	aiEngine         *search.MinimaxEngine
 	options          map[string]string
 	cancelSearch     context.CancelFunc
 	searchDone       chan struct{}
@@ -50,7 +48,6 @@ type Engine struct {
 	uciLogEnabled    bool
 	bookFile         string
 	prober           *book.Prober
-	generator        *movegen.Generator
 }
 
 // NewUCIEngine creates a new UCI engine wrapper.
@@ -61,12 +58,9 @@ func NewUCIEngine() *Engine {
 	engine := &Engine{
 		engine:        game.NewEngine(),
 		aiEngine:      minimaxEngine,
-		converter:     NewMoveConverter(),
-		protocol:      NewProtocolHandler(),
 		options:       make(map[string]string),
 		session:       fmt.Sprintf("%d-%d", time.Now().Unix(), os.Getpid()),
 		uciLogEnabled: slog.Default().Enabled(context.Background(), slog.LevelDebug),
-		generator:     movegen.NewGenerator(),
 		bookFile:      book.Builtin,
 	}
 
@@ -105,7 +99,7 @@ func (ue *Engine) Run(input io.Reader, output io.Writer) error {
 			slog.Debug("uci", "dir", "in", "line", line)
 		}
 
-		cmd := ue.protocol.ParseCommand(line)
+		cmd := ParseCommand(line)
 		switch cmd.Name {
 		case "go":
 			ue.startSearch(cmd.Args)
@@ -121,7 +115,7 @@ func (ue *Engine) Run(input io.Reader, output io.Writer) error {
 			ue.waitForSearch()
 		}
 
-		if response := ue.HandleCommand(line); response != "" {
+		if response := ue.handleCommand(cmd); response != "" {
 			ue.send(response)
 		}
 	}
@@ -138,7 +132,7 @@ func (ue *Engine) startSearch(args []string) {
 	ue.cancelSearch = cancel
 	ue.searchDone = done
 
-	if params := ue.protocol.ParseGo(args); params.Ponder {
+	if params := ParseGo(args); params.Ponder {
 		budget := ue.searchTimeout(params, ue.engine.GetCurrentPlayer())
 		ue.ponder = &ponderState{cancel: cancel, hitLimit: budget.Soft}
 	}
@@ -179,12 +173,10 @@ func (ue *Engine) send(line string) {
 
 // HandleCommand processes a single UCI command and returns the response.
 func (ue *Engine) HandleCommand(input string) string {
-	cmd := ue.protocol.ParseCommand(input)
+	return ue.handleCommand(ParseCommand(input))
+}
 
-	if cmd.Name == "" {
-		return ""
-	}
-
+func (ue *Engine) handleCommand(cmd Command) string {
 	switch cmd.Name {
 	case "uci":
 		return ue.handleUCI()
@@ -200,11 +192,8 @@ func (ue *Engine) HandleCommand(input string) string {
 		return ue.handleNewGame()
 	case "bench":
 		return ue.handleBench(cmd.Args)
-	case "quit":
-		return ""
-	default:
-		return ""
 	}
+	return ""
 }
 
 func (ue *Engine) handleBench(args []string) string {
@@ -250,11 +239,11 @@ func (ue *Engine) handleUCI() string {
 }
 
 func (ue *Engine) handleIsReady() string {
-	return ue.protocol.FormatReadyOK()
+	return FormatReadyOK()
 }
 
 func (ue *Engine) handlePosition(args []string) string {
-	fen, moveList, err := ue.protocol.ParsePosition(args)
+	fen, moveList, err := ParsePosition(args)
 	if err != nil {
 		slog.Error("position: parse failed", "fen", fen, "error", err)
 		return ""
@@ -266,7 +255,7 @@ func (ue *Engine) handlePosition(args []string) string {
 	}
 
 	for _, moveStr := range moveList {
-		move, err := ue.converter.FromUCI(moveStr, ue.engine.GetState().Board)
+		move, err := FromUCI(moveStr, ue.engine.GetState().Board)
 		if err != nil {
 			slog.Error("position: move conversion failed", "move", moveStr, "error", err)
 			return ""
@@ -283,7 +272,7 @@ func (ue *Engine) handlePosition(args []string) string {
 }
 
 func (ue *Engine) handleGo(ctx context.Context, args []string) {
-	params := ue.protocol.ParseGo(args)
+	params := ParseGo(args)
 	player := ue.engine.GetCurrentPlayer()
 
 	config := ue.buildSearchConfig(params)
@@ -295,10 +284,6 @@ func (ue *Engine) handleGo(ctx context.Context, args []string) {
 	if ponder != nil {
 		config.MaxTime = 0
 		config.SoftElapsed = ponder.softElapsed
-	} else {
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, config.MaxTime)
-		defer cancel()
 	}
 
 	ue.moveNumber++
@@ -328,10 +313,10 @@ func (ue *Engine) handleGo(ctx context.Context, args []string) {
 		pvString = strings.Join(pvMoves, " ")
 	}
 
-	infoMessage := ue.protocol.FormatInfo(result.Stats.Depth, int(result.Score), result.Stats.NodesSearched, searchDuration, pvString)
+	infoMessage := FormatInfo(result.Stats.Depth, int(result.Score), result.Stats.NodesSearched, searchDuration, pvString)
 	ue.send(infoMessage)
 
-	formattedBestMove := ue.protocol.FormatBestMove(bestMoveUCI, ue.ponderMove(result))
+	formattedBestMove := FormatBestMove(bestMoveUCI, ue.ponderMove(result))
 
 	ponderOutcome := ponder.outcome()
 
@@ -353,12 +338,10 @@ func (ue *Engine) handleGo(ctx context.Context, args []string) {
 	}
 
 	if ue.moveNumber%10 == 0 {
-		if minimaxEngine, ok := ue.aiEngine.(*search.MinimaxEngine); ok {
-			ttStats := minimaxEngine.TTStats()
-			if ttStats.Hits > 0 || ttStats.Misses > 0 {
-				ue.send(fmt.Sprintf("info string TT: %d hits, %d misses, %d collisions, %.1f%% hit rate | Second bucket: %d uses, %.1f%% rate",
-					ttStats.Hits, ttStats.Misses, ttStats.Collisions, ttStats.HitRate, ttStats.SecondBucketUse, ttStats.SecondBucketRate))
-			}
+		ttStats := ue.aiEngine.TTStats()
+		if ttStats.Hits > 0 || ttStats.Misses > 0 {
+			ue.send(fmt.Sprintf("info string TT: %d hits, %d misses, %d collisions, %.1f%% hit rate | Second bucket: %d uses, %.1f%% rate",
+				ttStats.Hits, ttStats.Misses, ttStats.Collisions, ttStats.HitRate, ttStats.SecondBucketUse, ttStats.SecondBucketRate))
 		}
 	}
 
@@ -442,12 +425,11 @@ func (ue *Engine) searchWithFallback(ctx context.Context, config search.Config, 
 		return ue.fallbackResult(player)
 	}
 
-	result = ue.aiEngine.FindBestMove(ctx, searchBoard, player, config)
-	return result
+	return ue.aiEngine.FindBestMove(ctx, searchBoard, player, config)
 }
 
 func (ue *Engine) fallbackResult(player movegen.Player) search.Result {
-	moves := ue.generator.GenerateAllMoves(ue.engine.GetState().Board, player)
+	moves := movegen.GenerateAllMoves(ue.engine.GetState().Board, player)
 	defer movegen.ReleaseMoveList(moves)
 
 	if moves.Count > 0 {
@@ -493,7 +475,7 @@ func (ue *Engine) handleStop() string {
 }
 
 func (ue *Engine) handleSetOption(args []string) string {
-	name, value, err := ue.protocol.ParseSetOption(args)
+	name, value, err := ParseSetOption(args)
 	if err != nil {
 		slog.Warn("invalid setoption", "args", args, "error", err)
 		return ""
@@ -505,9 +487,7 @@ func (ue *Engine) handleSetOption(args []string) string {
 	case "Hash":
 		var hashSizeMB int
 		if _, err := fmt.Sscanf(value, "%d", &hashSizeMB); err == nil && hashSizeMB > 0 {
-			if minimaxEngine, ok := ue.aiEngine.(*search.MinimaxEngine); ok {
-				minimaxEngine.SetTranspositionTableSize(hashSizeMB)
-			}
+			ue.aiEngine.SetTranspositionTableSize(hashSizeMB)
 		}
 	case "BookFile":
 		if value == emptyOptionValue {
@@ -542,9 +522,7 @@ func (ue *Engine) handleNewGame() string {
 	ue.gameNumber++
 	ue.prevMoveFromBook = false
 
-	if minimaxEngine, ok := ue.aiEngine.(*search.MinimaxEngine); ok {
-		minimaxEngine.ClearSearchState()
-	}
+	ue.aiEngine.ClearSearchState()
 
 	hashSize := 128
 	if hashStr, exists := ue.options["Hash"]; exists {

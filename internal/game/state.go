@@ -9,33 +9,23 @@ import (
 	"github.com/AdamGriffiths31/ChessEngine/internal/movegen"
 )
 
-// Player represents which side is to move in the game.
-type Player = movegen.Player
-
-// Player constants representing the two sides in chess.
-const (
-	White = movegen.White
-	Black = movegen.Black
-)
-
 // State holds the current state of a chess game.
 type State struct {
 	Board     *board.Board
 	MoveCount int
 	GameOver  bool
-	Winner    Player
+	Winner    movegen.Player
 	IsDraw    bool
 }
 
 // Engine manages the chess game state and move execution.
 type Engine struct {
 	state       *State
-	generator   *movegen.Generator
 	hashHistory []uint64
 }
 
 func startingPosition() (*State, uint64) {
-	initialBoard, err := board.FromFEN("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1")
+	initialBoard, err := board.FromFEN(board.StartFEN)
 	if err != nil {
 		panic(fmt.Sprintf("failed to create starting position: %v", err))
 	}
@@ -52,7 +42,6 @@ func NewEngine() *Engine {
 	state, hash := startingPosition()
 	return &Engine{
 		state:       state,
-		generator:   movegen.NewGenerator(),
 		hashHistory: []uint64{hash},
 	}
 }
@@ -66,11 +55,8 @@ func (e *Engine) HashHistory() []uint64 {
 }
 
 // GetCurrentPlayer returns the current player based on board's side to move
-func (e *Engine) GetCurrentPlayer() Player {
-	if e.state.Board.GetSideToMove() == "w" {
-		return White
-	}
-	return Black
+func (e *Engine) GetCurrentPlayer() movegen.Player {
+	return movegen.SideToMove(e.state.Board)
 }
 
 // GetState returns the current game state.
@@ -102,14 +88,14 @@ func (e *Engine) updateGameOverState() {
 
 func (e *Engine) checkGameOver(hash uint64) {
 	currentPlayer := e.GetCurrentPlayer()
-	legalMoves := e.generator.GenerateAllMoves(e.state.Board, currentPlayer)
+	legalMoves := movegen.GenerateAllMoves(e.state.Board, currentPlayer)
 	legalCount := legalMoves.Count
 	movegen.ReleaseMoveList(legalMoves)
 
 	switch {
 	case legalCount == 0:
 		e.state.GameOver = true
-		if e.generator.IsKingInCheck(e.state.Board, currentPlayer) {
+		if movegen.IsKingInCheck(e.state.Board, currentPlayer) {
 			e.state.Winner = opponentOf(currentPlayer)
 		} else {
 			e.state.IsDraw = true
@@ -133,11 +119,11 @@ func (e *Engine) occursThreeTimes(hash uint64) bool {
 	return count >= 3
 }
 
-func opponentOf(p Player) Player {
-	if p == White {
-		return Black
+func opponentOf(p movegen.Player) movegen.Player {
+	if p == movegen.White {
+		return movegen.Black
 	}
-	return White
+	return movegen.White
 }
 
 // Reset returns the engine to the starting position.

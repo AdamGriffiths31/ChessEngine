@@ -92,12 +92,12 @@ func scalarEvaluate(net *Network, b *board.Board) eval.EvaluationScore {
 	}
 	w := &net.OutputWeights
 	us, them := 0, 1
-	if b.GetSideToMove() != "w" {
+	if b.BlackToMove() {
 		us, them = 1, 0
 	}
 	sum := scalarScreluDot(&acc[us], &acc[them], (*[Hidden]int16)(w[:Hidden]), (*[Hidden]int16)(w[Hidden:]))/QA + int64(net.OutputBias)
 	score := int(sum * Scale / (QA * QB))
-	if b.GetSideToMove() != "w" {
+	if b.BlackToMove() {
 		score = -score
 	}
 	return eval.EvaluationScore(score)
@@ -114,7 +114,6 @@ func TestEvaluateMatchesScalarFormula(t *testing.T) {
 		"r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq - 0 1",
 		"8/8/8/8/8/7k/8/K6R w - - 0 1",
 	}
-	gen := movegen.NewGenerator()
 	for _, net := range nets {
 		incremental := NewEvaluator(net)
 		for seed, fen := range fens {
@@ -124,11 +123,8 @@ func TestEvaluateMatchesScalarFormula(t *testing.T) {
 				t.Fatalf("net seed %d %s: eval %d scalar %d", seed, fen, got, want)
 			}
 			for ply := range 40 {
-				player := movegen.White
-				if b.GetSideToMove() == "b" {
-					player = movegen.Black
-				}
-				legal := gen.GenerateAllMoves(b, player)
+				player := movegen.SideToMove(b)
+				legal := movegen.GenerateAllMoves(b, player)
 				if legal.Count == 0 {
 					movegen.ReleaseMoveList(legal)
 					break

@@ -58,7 +58,7 @@ func runProfile(args []string) error {
 	if *hce {
 		engine.SetEvaluator(eval.NewEvaluator())
 	}
-	scorer := epd.NewSTSScorerWithTTClear(engine, search.Config{MaxDepth: 999, MaxTime: *searchTime}, false, false)
+	scorer := epd.NewSTSScorer(engine, search.Config{MaxDepth: 999, MaxTime: *searchTime}, false)
 
 	fmt.Printf("\nProfiling %d position(s) from %s (of %d total)\n", len(indices), *stsFile, len(positions))
 	fmt.Printf("Search time per position: %v, TT: %dMB\n\n", *searchTime, *ttSize)

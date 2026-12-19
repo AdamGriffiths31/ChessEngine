@@ -38,8 +38,7 @@ func TestCheckpoint_SaveThenRestoreRoundTrips(t *testing.T) {
 	rng := rand.New(rand.NewPCG(1, 2))
 	m, adamM, adamV := newModel(rng), newModel(rng), newModel(rng)
 
-	ckpt := checkpoint{Epoch: 4, Step: 99, Positions: 1000, Hidden: hidden,
-		Params: m.params(), AdamM: adamM.params(), AdamV: adamV.params()}
+	ckpt := newCheckpoint(4, 99, 1000, m, adamM, adamV)
 	if err := ckpt.save(path); err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +47,7 @@ func TestCheckpoint_SaveThenRestoreRoundTrips(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	restored, restoredM, restoredV := newLike(m), newLike(m), newLike(m)
+	restored, restoredM, restoredV := zeroModel(), zeroModel(), zeroModel()
 	if err := loaded.restore(1000, restored, restoredM, restoredV); err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +108,7 @@ func TestRun_PrintsFloatModelLabelErrorOnValidation(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := newModel(rand.New(rand.NewPCG(1, 2)))
-	if err := ckpt.restore(data.len(), m, newLike(m), newLike(m)); err != nil {
+	if err := ckpt.restore(data.len(), m, zeroModel(), zeroModel()); err != nil {
 		t.Fatal(err)
 	}
 	valid := shuffledIndexes(data.len(), rand.New(rand.NewPCG(1, 2)))[:int(float64(data.len())*opts.validFrac)]

@@ -8,7 +8,6 @@ import (
 )
 
 func TestProtocolHandler_ParsePosition(t *testing.T) {
-	handler := NewProtocolHandler()
 
 	tests := []struct {
 		name          string
@@ -60,7 +59,7 @@ func TestProtocolHandler_ParsePosition(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			fen, moves, err := handler.ParsePosition(tt.args)
+			fen, moves, err := ParsePosition(tt.args)
 
 			if tt.expectedErr {
 				if err == nil {
@@ -88,7 +87,6 @@ func TestProtocolHandler_ParsePosition(t *testing.T) {
 }
 
 func TestProtocolHandler_ParseGo(t *testing.T) {
-	handler := NewProtocolHandler()
 
 	tests := []struct {
 		name     string
@@ -163,7 +161,7 @@ func TestProtocolHandler_ParseGo(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			result := handler.ParseGo(tt.args)
+			result := ParseGo(tt.args)
 			if !reflect.DeepEqual(result, tt.expected) {
 				t.Errorf("ParseGo() = %v, want %v", result, tt.expected)
 			}
@@ -172,7 +170,6 @@ func TestProtocolHandler_ParseGo(t *testing.T) {
 }
 
 func TestProtocolHandler_ParseSetOption(t *testing.T) {
-	handler := NewProtocolHandler()
 
 	tests := []struct {
 		name          string
@@ -219,7 +216,7 @@ func TestProtocolHandler_ParseSetOption(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			name, value, err := handler.ParseSetOption(tt.args)
+			name, value, err := ParseSetOption(tt.args)
 
 			if tt.expectedErr {
 				if err == nil {
@@ -270,9 +267,8 @@ func TestFormatScore(t *testing.T) {
 }
 
 func TestProtocolHandler_FormatInfo(t *testing.T) {
-	handler := NewProtocolHandler()
 
-	got := handler.FormatInfo(6, 50, 1000000, 2*time.Second, "e2e4 e7e5")
+	got := FormatInfo(6, 50, 1000000, 2*time.Second, "e2e4 e7e5")
 	want := "info depth 6 score cp 50 nodes 1000000 time 2000 nps 500000 pv e2e4 e7e5"
 	if got != want {
 		t.Errorf("FormatInfo() = %q, want %q", got, want)

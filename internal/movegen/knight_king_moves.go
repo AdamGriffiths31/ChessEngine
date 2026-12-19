@@ -35,7 +35,7 @@ func addStepMoves(b *board.Board, moveList *MoveList, fromSquare int, validMoves
 		toSquare, newValidMoves := validMoves.PopLSB()
 		validMoves = newValidMoves
 
-		capturedPiece := b.GetPieceOnSquare(toSquare)
+		capturedPiece := b.Mailbox[toSquare]
 
 		moveList.add(from, squareOf(toSquare), piece, capturedPiece, board.Empty, capturedPiece != board.Empty)
 	}

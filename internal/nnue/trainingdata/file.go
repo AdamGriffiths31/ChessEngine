@@ -54,11 +54,7 @@ func Load(path string) (records Records, skipped int, err error) {
 	if err != nil {
 		return nil, 0, err
 	}
-	defer func() {
-		if cerr := f.Close(); cerr != nil && err == nil {
-			err = cerr
-		}
-	}()
+	defer func() { err = errors.Join(err, f.Close()) }()
 
 	var header [len(magic)]byte
 	var n int

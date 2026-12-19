@@ -12,6 +12,14 @@ const (
 	Black
 )
 
+// SideToMove returns the player to move on b.
+func SideToMove(b *board.Board) Player {
+	if b.BlackToMove() {
+		return Black
+	}
+	return White
+}
+
 func (p Player) String() string {
 	if p == White {
 		return "White"

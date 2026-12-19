@@ -24,14 +24,7 @@ func evaluateKnightsSimple(b *board.Board, knights, area board.Bitboard, isWhite
 
 	score := 0
 
-	var friendlyPawns, enemyPawns board.Bitboard
-	if isWhite {
-		friendlyPawns = b.GetPieceBitboard(board.WhitePawn)
-		enemyPawns = b.GetPieceBitboard(board.BlackPawn)
-	} else {
-		friendlyPawns = b.GetPieceBitboard(board.BlackPawn)
-		enemyPawns = b.GetPieceBitboard(board.WhitePawn)
-	}
+	friendlyPawns, enemyPawns := sidePawns(b, isWhite)
 
 	for knights != 0 {
 		square, remaining := knights.PopLSB()

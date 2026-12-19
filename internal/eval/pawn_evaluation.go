@@ -144,3 +144,12 @@ func relativeRank(rank int, isWhite bool) int {
 	}
 	return 7 - rank
 }
+
+// sidePawns returns the pawns of the given side and of its opponent.
+func sidePawns(b *board.Board, isWhite bool) (own, enemy board.Bitboard) {
+	white, black := b.GetPieceBitboard(board.WhitePawn), b.GetPieceBitboard(board.BlackPawn)
+	if isWhite {
+		return white, black
+	}
+	return black, white
+}

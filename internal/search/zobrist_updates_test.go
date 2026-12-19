@@ -47,7 +47,7 @@ func runZobristPlayout(t *testing.T, fen string, seed int64) {
 	b.InitializeHashFromPosition(m.zobrist.HashPosition)
 
 	rng := rand.New(rand.NewSource(seed))
-	player := playerFromSide(b.GetSideToMove())
+	player := movegen.SideToMove(b)
 
 	var playedMoves []string
 
@@ -74,7 +74,7 @@ func runZobristPlayout(t *testing.T, fen string, seed int64) {
 			failf("ply %d: hash after null-move unmake = %#x, want %#x", ply, b.GetHash(), preNullHash)
 		}
 
-		pseudoMoves := m.generator.GeneratePseudoLegalMoves(b, player)
+		pseudoMoves := movegen.GeneratePseudoLegalMoves(b, player)
 		legalMoves := make([]board.Move, 0, pseudoMoves.Count)
 
 		for i := range pseudoMoves.Count {
@@ -86,7 +86,7 @@ func runZobristPlayout(t *testing.T, fen string, seed int64) {
 				continue
 			}
 
-			if m.generator.IsKingInCheck(b, player) {
+			if movegen.IsKingInCheck(b, player) {
 				b.UnmakeMove(undo)
 				if b.GetHash() != preHash {
 					failf("ply %d: hash after unmake of illegal move %s = %#x, want %#x", ply, moveString(move), b.GetHash(), preHash)

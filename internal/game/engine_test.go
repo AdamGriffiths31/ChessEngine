@@ -5,6 +5,7 @@ import (
 
 	"github.com/AdamGriffiths31/ChessEngine/internal/board"
 	"github.com/AdamGriffiths31/ChessEngine/internal/book"
+	"github.com/AdamGriffiths31/ChessEngine/internal/movegen"
 )
 
 func TestEngineHashHistoryTracksRealMoves(t *testing.T) {
@@ -53,7 +54,7 @@ func TestEngineReset(t *testing.T) {
 
 	state := engine.GetState()
 	currentPlayer := engine.GetCurrentPlayer()
-	if currentPlayer != White {
+	if currentPlayer != movegen.White {
 		t.Errorf("Expected turn to be White after reset, got %v", currentPlayer)
 	}
 
@@ -92,7 +93,7 @@ func TestEngineDetectsCheckmate(t *testing.T) {
 	if state.IsDraw {
 		t.Fatal("expected IsDraw to be false for a checkmate")
 	}
-	if state.Winner != Black {
+	if state.Winner != movegen.Black {
 		t.Errorf("expected Black to win, got %v", state.Winner)
 	}
 }

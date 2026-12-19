@@ -247,9 +247,8 @@ func report(stats *counters, start time.Time, existing int64) {
 
 func playGame(ctx context.Context, engine *search.MinimaxEngine, rng *rand.Rand, opts options) (lines []string, searched int, nodes int64) {
 	engine.ClearSearchState()
-	generator := movegen.NewGenerator()
 	g := game.NewEngine()
-	if !playRandomOpening(g, generator, rng, opts.randomPlies) {
+	if !playRandomOpening(g, rng, opts.randomPlies) {
 		return nil, 0, 0
 	}
 
@@ -274,7 +273,7 @@ func playGame(ctx context.Context, engine *search.MinimaxEngine, rng *rand.Rand,
 		if player == movegen.Black {
 			whiteScore = -whiteScore
 		}
-		if keepPosition(b, generator, player, res) {
+		if keepPosition(b, player, res) {
 			records = append(records, record{fen: b.ToFEN(), score: whiteScore})
 		}
 
@@ -304,9 +303,9 @@ func playGame(ctx context.Context, engine *search.MinimaxEngine, rng *rand.Rand,
 	return lines, searched, nodes
 }
 
-func playRandomOpening(g *game.Engine, generator *movegen.Generator, rng *rand.Rand, plies int) bool {
+func playRandomOpening(g *game.Engine, rng *rand.Rand, plies int) bool {
 	for range plies {
-		moves := generator.GenerateAllMoves(g.GetState().Board, g.GetCurrentPlayer())
+		moves := movegen.GenerateAllMoves(g.GetState().Board, g.GetCurrentPlayer())
 		if moves.Count == 0 {
 			movegen.ReleaseMoveList(moves)
 			return false
@@ -320,8 +319,8 @@ func playRandomOpening(g *game.Engine, generator *movegen.Generator, rng *rand.R
 	return true
 }
 
-func keepPosition(b *board.Board, generator *movegen.Generator, player movegen.Player, res search.Result) bool {
-	return !generator.IsKingInCheck(b, player) &&
+func keepPosition(b *board.Board, player movegen.Player, res search.Result) bool {
+	return !movegen.IsKingInCheck(b, player) &&
 		!res.BestMove.IsCapture && !res.BestMove.HasPromotion() &&
 		abs(int(res.Score)) < maxRecordedScore
 }

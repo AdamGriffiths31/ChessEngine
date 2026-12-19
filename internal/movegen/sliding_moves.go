@@ -56,7 +56,7 @@ func addSlidingPieceMoves(b *board.Board, moveList *MoveList, fromSquare int, va
 		isCapture := enemyPieces.HasBit(toSquare)
 		var capturedPiece board.Piece
 		if isCapture {
-			capturedPiece = b.GetPieceOnSquare(toSquare)
+			capturedPiece = b.Mailbox[toSquare]
 		}
 
 		moveList.add(from, squareOf(toSquare), piece, capturedPiece, board.Empty, isCapture)

@@ -97,15 +97,13 @@ func (ue *Engine) logMove(m moveLog) {
 		),
 	}
 
-	if minimax, ok := ue.aiEngine.(*search.MinimaxEngine); ok {
-		tt := minimax.TTStats()
-		attrs = append(attrs, slog.Group("tt_cumulative",
-			slog.Uint64("hits", tt.Hits),
-			slog.Uint64("misses", tt.Misses),
-			slog.Uint64("collisions", tt.Collisions),
-			slog.Float64("hit_rate_pct", tt.HitRate),
-		))
-	}
+	tt := ue.aiEngine.TTStats()
+	attrs = append(attrs, slog.Group("tt_cumulative",
+		slog.Uint64("hits", tt.Hits),
+		slog.Uint64("misses", tt.Misses),
+		slog.Uint64("collisions", tt.Collisions),
+		slog.Float64("hit_rate_pct", tt.HitRate),
+	))
 
 	attrs = append(attrs, slog.Any("search", stats))
 

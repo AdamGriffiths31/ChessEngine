@@ -35,8 +35,8 @@ func loadPerftPositions(t *testing.T) []perftPosition {
 	return file.Positions
 }
 
-func perft(t *testing.T, b *board.Board, depth int, player Player, gen *Generator) int64 {
-	moves := gen.GenerateAllMoves(b, player)
+func perft(t *testing.T, b *board.Board, depth int, player Player) int64 {
+	moves := GenerateAllMoves(b, player)
 	defer ReleaseMoveList(moves)
 
 	if depth == 1 {
@@ -49,7 +49,7 @@ func perft(t *testing.T, b *board.Board, depth int, player Player, gen *Generato
 		if err != nil {
 			t.Fatalf("generated move %s%s failed to apply: %v", move.From, move.To, err)
 		}
-		nodes += perft(t, b, depth-1, opposite(player), gen)
+		nodes += perft(t, b, depth-1, opposite(player))
 		b.UnmakeMove(undo)
 	}
 	return nodes
@@ -66,32 +66,24 @@ func TestPerft_StandardPositions(t *testing.T) {
 		maxDepth = 3
 	}
 
-	gen := NewGenerator()
 	for _, position := range loadPerftPositions(t) {
 		t.Run(position.Name, func(t *testing.T) {
 			b, err := board.FromFEN(position.FEN)
 			if err != nil {
 				t.Fatalf("FromFEN(%q): %v", position.FEN, err)
 			}
-			player := playerFromSide(b.GetSideToMove())
+			player := SideToMove(b)
 
 			for _, want := range position.Depths {
 				t.Run(fmt.Sprintf("depth_%d", want.Depth), func(t *testing.T) {
 					if want.Depth > maxDepth {
 						t.Skipf("depth %d exceeds the cap of %d", want.Depth, maxDepth)
 					}
-					if got := perft(t, b, want.Depth, player, gen); got != want.Nodes {
+					if got := perft(t, b, want.Depth, player); got != want.Nodes {
 						t.Errorf("got %d nodes, want %d", got, want.Nodes)
 					}
 				})
 			}
 		})
 	}
-}
-
-func playerFromSide(side string) Player {
-	if side == "w" {
-		return White
-	}
-	return Black
 }

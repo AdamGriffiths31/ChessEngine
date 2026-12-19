@@ -1,12 +1,7 @@
 package board
 
-// GetCastlingRights returns the current castling rights as a string
-func (b *Board) GetCastlingRights() string {
-	return b.castlingRights.String()
-}
-
-// GetCastlingSet returns the current castling rights as a set
-func (b *Board) GetCastlingSet() CastlingRights {
+// GetCastlingRights returns the current castling rights.
+func (b *Board) GetCastlingRights() CastlingRights {
 	return b.castlingRights
 }
 
@@ -25,12 +20,9 @@ func (b *Board) GetFullMoveNumber() int {
 	return b.fullMoveNumber
 }
 
-// GetSideToMove returns which side is to move ("w" or "b")
-func (b *Board) GetSideToMove() string {
-	if b.blackToMove {
-		return "b"
-	}
-	return "w"
+// BlackToMove reports whether Black is to move.
+func (b *Board) BlackToMove() bool {
+	return b.blackToMove
 }
 
 // EnPassantCapturer returns the rank and pawn from which the given side could
@@ -53,7 +45,7 @@ func (b *Board) HasEnPassantCapturer() bool {
 	return (file > 0 && b.GetPiece(rank, file-1) == pawn) || (file < 7 && b.GetPiece(rank, file+1) == pawn)
 }
 
-// SetSideToMove sets which side is to move
-func (b *Board) SetSideToMove(side string) {
-	b.blackToMove = side == "b"
+// SetBlackToMove sets whether Black is to move.
+func (b *Board) SetBlackToMove(black bool) {
+	b.blackToMove = black
 }

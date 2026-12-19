@@ -43,10 +43,9 @@ func runRoundtripPlayout(t *testing.T, fen string, seed int64) {
 	t.Helper()
 
 	b := testutil.MustFromFEN(t, fen)
-	gen := movegen.NewGenerator()
 
 	rng := rand.New(rand.NewSource(seed))
-	player := playerFromSide(b.GetSideToMove())
+	player := movegen.SideToMove(b)
 
 	var playedMoves []string
 
@@ -63,7 +62,7 @@ func runRoundtripPlayout(t *testing.T, fen string, seed int64) {
 			failf("ply %d: null-move round trip did not restore state: %s", ply, diff)
 		}
 
-		pseudoMoves := gen.GeneratePseudoLegalMoves(b, player)
+		pseudoMoves := movegen.GeneratePseudoLegalMoves(b, player)
 		legalMoves := make([]board.Move, 0, pseudoMoves.Count)
 
 		for i := range pseudoMoves.Count {
@@ -75,7 +74,7 @@ func runRoundtripPlayout(t *testing.T, fen string, seed int64) {
 				continue
 			}
 
-			legal := !gen.IsKingInCheck(b, player)
+			legal := !movegen.IsKingInCheck(b, player)
 
 			b.UnmakeMove(undo)
 			post := *b
@@ -143,8 +142,8 @@ func boardsEqual(pre, post *board.Board) (bool, string) {
 	if pre.GetFullMoveNumber() != post.GetFullMoveNumber() {
 		diffs = append(diffs, fmt.Sprintf("fullMoveNumber: %d != %d", pre.GetFullMoveNumber(), post.GetFullMoveNumber()))
 	}
-	if pre.GetSideToMove() != post.GetSideToMove() {
-		diffs = append(diffs, fmt.Sprintf("sideToMove: %q != %q", pre.GetSideToMove(), post.GetSideToMove()))
+	if pre.BlackToMove() != post.BlackToMove() {
+		diffs = append(diffs, fmt.Sprintf("blackToMove: %v != %v", pre.BlackToMove(), post.BlackToMove()))
 	}
 	if pre.GetMaterialScore() != post.GetMaterialScore() {
 		diffs = append(diffs, fmt.Sprintf("materialScore: %d != %d", pre.GetMaterialScore(), post.GetMaterialScore()))
@@ -173,13 +172,6 @@ func boardsEqual(pre, post *board.Board) (bool, string) {
 	}
 
 	return false, strings.Join(diffs, "; ")
-}
-
-func playerFromSide(side string) movegen.Player {
-	if side == "w" {
-		return movegen.White
-	}
-	return movegen.Black
 }
 
 func opposite(p movegen.Player) movegen.Player {

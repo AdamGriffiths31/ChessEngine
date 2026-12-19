@@ -12,25 +12,15 @@ const (
 )
 
 func evaluateKings(b *board.Board) int {
-	score := 0
-
-	whiteKing := b.GetPieceBitboard(board.WhiteKing)
-	blackKing := b.GetPieceBitboard(board.BlackKing)
-
-	if whiteKing != 0 {
-		whiteKingSquare := whiteKing.LSB()
-		score += evaluateKingSafety(b, whiteKingSquare, true)
-	}
-
-	if blackKing != 0 {
-		blackKingSquare := blackKing.LSB()
-		score -= evaluateKingSafety(b, blackKingSquare, false)
-	}
-
-	return score
+	return evaluateKingSafety(b, b.GetPieceBitboard(board.WhiteKing), true) -
+		evaluateKingSafety(b, b.GetPieceBitboard(board.BlackKing), false)
 }
 
-func evaluateKingSafety(b *board.Board, kingSquare int, isWhite bool) int {
+func evaluateKingSafety(b *board.Board, king board.Bitboard, isWhite bool) int {
+	if king == 0 {
+		return 0
+	}
+	kingSquare := king.LSB()
 	return evaluateOpenFilesNearKing(b, kingSquare) + evaluateBasicThreats(b, kingSquare, isWhite)
 }
 

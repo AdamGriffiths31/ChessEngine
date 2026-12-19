@@ -102,28 +102,11 @@ func init() {
 func NewBoard() *Board {
 	board := &Board{
 		castlingRights: allCastlingRights,
-		hasEnPassant:   false,
-		halfMoveClock:  0,
 		fullMoveNumber: 1,
 	}
-
-	for i := range 12 {
-		board.PieceBitboards[i] = 0
-	}
-	board.WhitePieces = 0
-	board.BlackPieces = 0
-	board.AllPieces = 0
-
-	for i := range 64 {
+	for i := range board.Mailbox {
 		board.Mailbox[i] = Empty
 	}
-
-	board.currentHash = 0
-
-	board.materialScore = 0
-	board.pstScore = 0
-	board.pstScoreEG = 0
-
 	return board
 }
 
@@ -173,41 +156,27 @@ func (b *Board) updateEvalScoresForPiece(square int, oldPiece, newPiece Piece) {
 	}
 }
 
-// InitializeHashFromPosition initializes the board's hash using an external hash calculator
-// This should be called once when the board is set up to establish the baseline hash
+// InitializeHashFromPosition sets the hash from a full calculation.
 func (b *Board) InitializeHashFromPosition(hashFunc func(*Board) uint64) {
 	b.currentHash = hashFunc(b)
 }
 
-// InitializeEvalScoresFromPosition calculates initial evaluation scores from the current position.
-// This should be called once after board setup (e.g., after FromFEN) to establish the baseline
-// scores that will be maintained incrementally during subsequent moves.
+// InitializeEvalScoresFromPosition recomputes the incremental material and
+// PST scores from the pieces on the board.
 func (b *Board) InitializeEvalScoresFromPosition() {
 	b.materialScore = 0
 	b.pstScore = 0
 	b.pstScoreEG = 0
-
-	for rank := range 8 {
-		for file := range 8 {
-			piece := b.GetPiece(rank, file)
-			if piece != Empty {
-				b.materialScore += values.GetPieceValue(values.Piece(piece))
-				b.pstScore += values.GetPositionalBonus(values.Piece(piece), rank, file)
-				b.pstScoreEG += values.GetPositionalBonusEndgame(values.Piece(piece), rank, file)
-			}
-		}
+	for square, piece := range &b.Mailbox {
+		b.updateEvalScoresForPiece(square, Empty, piece)
 	}
 }
 
 // HashUpdater interface for providing zobrist key updates
 type HashUpdater interface {
 	GetHashDelta(b *Board, move Move, oldState State) uint64
-	// GetNullMoveDelta returns the hash delta for a null move about to be
-	// made from position b. Called BEFORE any state mutation, so the
-	// implementer sees the pre-null side-to-move and a still-live en-passant
-	// target: the delta must flip the side-to-move key AND XOR out the
-	// en-passant file key when that target was actually hashed (i.e. a
-	// capturing pawn existed), since MakeNullMove clears it.
+	// GetNullMoveDelta is called before the null move changes b. It must
+	// flip the side key and remove a hashed en-passant file.
 	GetNullMoveDelta(b *Board) uint64
 }
 
@@ -278,13 +247,12 @@ func buildPieceScores() [12][64]pieceScore {
 		if index == -1 {
 			continue
 		}
-		valuePiece := values.Piece(piece)
 		for square := range 64 {
 			file, rank := SquareToFileRank(square)
 			scores[index][square] = pieceScore{
-				material:   int32(values.GetPieceValue(valuePiece)),
-				pst:        int32(values.GetPositionalBonus(valuePiece, rank, file)),
-				pstEndgame: int32(values.GetPositionalBonusEndgame(valuePiece, rank, file)),
+				material:   int32(values.GetPieceValue(byte(piece))),
+				pst:        int32(values.GetPositionalBonus(byte(piece), rank, file)),
+				pstEndgame: int32(values.GetPositionalBonusEndgame(byte(piece), rank, file)),
 			}
 		}
 	}

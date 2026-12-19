@@ -2,7 +2,6 @@ package epd
 
 import (
 	"context"
-	"log/slog"
 	"regexp"
 	"strings"
 	"time"
@@ -29,7 +28,6 @@ type STSSuiteResult struct {
 	TotalScore    int
 	MaxScore      int
 	ScorePercent  float64
-	TotalTime     time.Duration
 	PositionCount int
 }
 
@@ -37,39 +35,21 @@ type STSSuiteResult struct {
 type STSScorer struct {
 	engine  search.Engine
 	config  search.Config
-	verbose bool
 	clearTT bool
 }
 
-// NewSTSScorerWithTTClear creates a new STS scorer with TT clearing option
-func NewSTSScorerWithTTClear(engine search.Engine, config search.Config, verbose bool, clearTT bool) *STSScorer {
-	return &STSScorer{
-		engine:  engine,
-		config:  config,
-		verbose: verbose,
-		clearTT: clearTT,
-	}
+// NewSTSScorer creates an STS scorer. With clearTT set, search state is
+// cleared before each position.
+func NewSTSScorer(engine search.Engine, config search.Config, clearTT bool) *STSScorer {
+	return &STSScorer{engine: engine, config: config, clearTT: clearTT}
 }
 
 // ScorePosition tests a single EPD position and returns the result
 func (scorer *STSScorer) ScorePosition(ctx context.Context, position *Position) STSResult {
 	startTime := time.Now()
 
-	searchCtx := ctx
-	if scorer.config.MaxTime > 0 {
-		var cancel context.CancelFunc
-		searchCtx, cancel = context.WithTimeout(ctx, scorer.config.MaxTime)
-		defer cancel()
-	}
-
-	var player movegen.Player
-	if position.Board.GetSideToMove() == "w" {
-		player = movegen.White
-	} else {
-		player = movegen.Black
-	}
-
-	searchResult := scorer.engine.FindBestMove(searchCtx, position.Board, player, scorer.config)
+	player := movegen.SideToMove(position.Board)
+	searchResult := scorer.engine.FindBestMove(ctx, position.Board, player, scorer.config)
 
 	duration := time.Since(startTime)
 
@@ -171,15 +151,12 @@ func matchesSAN(move board.Move, san string) bool {
 }
 
 // ScoreSuite runs a complete test suite and returns aggregated results.
-// If onResult is non-nil, it is invoked synchronously after each position is
-// scored. It may be nil.
-func (scorer *STSScorer) ScoreSuite(ctx context.Context, positions []*Position, suiteName string, onResult func(STSResult)) STSSuiteResult {
+func (scorer *STSScorer) ScoreSuite(ctx context.Context, positions []*Position, suiteName string) STSSuiteResult {
 	results := make([]STSResult, 0, len(positions))
 	totalScore := 0
 	maxScore := len(positions) * 10
-	totalTime := time.Duration(0)
 
-	for i, position := range positions {
+	for _, position := range positions {
 		if scorer.clearTT {
 			if minimaxEngine, ok := scorer.engine.(*search.MinimaxEngine); ok {
 				minimaxEngine.ClearSearchState()
@@ -189,15 +166,6 @@ func (scorer *STSScorer) ScoreSuite(ctx context.Context, positions []*Position, 
 		result := scorer.ScorePosition(ctx, position)
 		results = append(results, result)
 		totalScore += result.Score
-		totalTime += result.TestDuration
-
-		if onResult != nil {
-			onResult(result)
-		}
-
-		if scorer.verbose {
-			scorer.printPositionResult(i+1, result)
-		}
 	}
 
 	scorePercent := float64(totalScore) / float64(maxScore) * 100.0
@@ -208,37 +176,8 @@ func (scorer *STSScorer) ScoreSuite(ctx context.Context, positions []*Position, 
 		TotalScore:    totalScore,
 		MaxScore:      maxScore,
 		ScorePercent:  scorePercent,
-		TotalTime:     totalTime,
 		PositionCount: len(positions),
 	}
-}
-
-func (scorer *STSScorer) printPositionResult(posNum int, result STSResult) {
-	display := ""
-	if result.Position.ID != "" {
-		display = result.Position.ID
-	}
-	if result.Position.Comment != "" {
-		if display != "" {
-			display += " | " + result.Position.Comment
-		} else {
-			display = result.Position.Comment
-		}
-	}
-
-	if display != "" {
-		display += " | FEN: " + result.Position.Board.ToFEN()
-	} else {
-		display = "FEN: " + result.Position.Board.ToFEN()
-	}
-
-	slog.Info("sts position result",
-		"position", posNum,
-		"bestMove", result.Position.BestMove,
-		"engineMove", result.EngineMoveStr,
-		"score", result.Score,
-		"duration", result.TestDuration.Round(time.Millisecond),
-		"detail", display)
 }
 
 func (scorer *STSScorer) moveToAlgebraic(board *board.Board, move board.Move) string {

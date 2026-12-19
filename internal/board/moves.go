@@ -411,9 +411,11 @@ func (b *Board) ToFEN() string {
 		}
 	}
 
-	fen.WriteString(" ")
-	fen.WriteString(b.GetSideToMove())
-	fen.WriteString(" ")
+	if b.blackToMove {
+		fen.WriteString(" b ")
+	} else {
+		fen.WriteString(" w ")
+	}
 	fen.WriteString(b.castlingRights.String())
 	fen.WriteString(" ")
 	if b.hasEnPassant {

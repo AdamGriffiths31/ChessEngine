@@ -325,18 +325,17 @@ func TestPonderState_OutcomeIsRecorded(t *testing.T) {
 }
 
 func TestProtocolHandler_ParseGoPonder(t *testing.T) {
-	params := NewProtocolHandler().ParseGo([]string{"ponder", "wtime", "1000", "btime", "2000"})
+	params := ParseGo([]string{"ponder", "wtime", "1000", "btime", "2000"})
 	if !params.Ponder || params.WTime != time.Second || params.BTime != 2*time.Second {
 		t.Errorf("ParseGo = %+v, want ponder with the clocks", params)
 	}
 }
 
 func TestProtocolHandler_FormatBestMovePonder(t *testing.T) {
-	handler := NewProtocolHandler()
-	if got := handler.FormatBestMove("e2e4", "e7e5"); got != "bestmove e2e4 ponder e7e5" {
+	if got := FormatBestMove("e2e4", "e7e5"); got != "bestmove e2e4 ponder e7e5" {
 		t.Errorf("with ponder = %q", got)
 	}
-	if got := handler.FormatBestMove("e2e4", ""); got != "bestmove e2e4" {
+	if got := FormatBestMove("e2e4", ""); got != "bestmove e2e4" {
 		t.Errorf("without ponder = %q", got)
 	}
 }

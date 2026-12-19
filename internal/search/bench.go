@@ -68,10 +68,7 @@ func RunBench(depth int) (BenchResult, error) {
 		if err != nil {
 			return BenchResult{}, fmt.Errorf("bench FEN %q: %w", fen, err)
 		}
-		player := movegen.White
-		if b.GetSideToMove() == "b" {
-			player = movegen.Black
-		}
+		player := movegen.SideToMove(b)
 
 		engine.ClearSearchState()
 		start := time.Now()

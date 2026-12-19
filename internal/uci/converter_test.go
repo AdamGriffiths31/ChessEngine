@@ -39,7 +39,6 @@ func captures(p board.Piece) func(*board.Move) {
 }
 
 func TestMoveConverter_FromUCI(t *testing.T) {
-	converter := NewMoveConverter()
 
 	tests := []struct {
 		name string
@@ -62,7 +61,7 @@ func TestMoveConverter_FromUCI(t *testing.T) {
 			if err != nil {
 				t.Fatalf("FromFEN: %v", err)
 			}
-			got, err := converter.FromUCI(tt.uci, b)
+			got, err := FromUCI(tt.uci, b)
 			if err != nil {
 				t.Fatalf("FromUCI(%q): %v", tt.uci, err)
 			}
@@ -74,7 +73,6 @@ func TestMoveConverter_FromUCI(t *testing.T) {
 }
 
 func TestMoveConverter_FromUCIErrors(t *testing.T) {
-	converter := NewMoveConverter()
 	start, err := board.FromFEN(startFEN)
 	if err != nil {
 		t.Fatal(err)
@@ -95,7 +93,7 @@ func TestMoveConverter_FromUCIErrors(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if _, err := converter.FromUCI(tt.uci, tt.board); err == nil {
+			if _, err := FromUCI(tt.uci, tt.board); err == nil {
 				t.Errorf("FromUCI(%q) succeeded, want an error", tt.uci)
 			}
 		})

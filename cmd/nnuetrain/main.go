@@ -85,13 +85,17 @@ type model struct {
 	outBias    []float32
 }
 
-func newModel(rng *rand.Rand) *model {
-	m := &model{
+func zeroModel() *model {
+	return &model{
 		ftWeights:  make([]float32, nnue.Inputs*hidden),
 		ftBias:     make([]float32, hidden),
 		outWeights: make([]float32, 2*hidden),
 		outBias:    make([]float32, 1),
 	}
+}
+
+func newModel(rng *rand.Rand) *model {
+	m := zeroModel()
 	for i := range m.ftWeights {
 		m.ftWeights[i] = float32(rng.Float64()*0.2 - 0.1)
 	}
@@ -105,27 +109,11 @@ func newModel(rng *rand.Rand) *model {
 	return m
 }
 
-type paramGroup struct {
-	values []float32
-	limit  float32
-}
+// paramLimits clamps each group params returns, in the same order.
+var paramLimits = [4]float32{featureLimit, featureLimit, outputLimit, featureLimit}
 
-func (m *model) groups() []paramGroup {
-	return []paramGroup{
-		{m.ftWeights, featureLimit},
-		{m.ftBias, featureLimit},
-		{m.outWeights, outputLimit},
-		{m.outBias, featureLimit},
-	}
-}
-
-func (m *model) params() [][]float32 {
-	groups := m.groups()
-	params := make([][]float32, len(groups))
-	for i, g := range groups {
-		params[i] = g.values
-	}
-	return params
+func (m *model) params() [4][]float32 {
+	return [4][]float32{m.ftWeights, m.ftBias, m.outWeights, m.outBias}
 }
 
 func (m *model) column(feature int) []float32 {
@@ -134,15 +122,6 @@ func (m *model) column(feature int) []float32 {
 
 func (m *model) outputWeights(side int) []float32 {
 	return m.outWeights[side*hidden : (side+1)*hidden]
-}
-
-func newLike(m *model) *model {
-	return &model{
-		ftWeights:  make([]float32, len(m.ftWeights)),
-		ftBias:     make([]float32, len(m.ftBias)),
-		outWeights: make([]float32, len(m.outWeights)),
-		outBias:    make([]float32, 1),
-	}
 }
 
 func main() {
@@ -183,10 +162,10 @@ func run(opts options, w io.Writer) error {
 	train := make([]uint32, len(trainOrder))
 
 	m := newModel(rng)
-	adamM, adamV := newLike(m), newLike(m)
+	adamM, adamV := zeroModel(), zeroModel()
 	grads := make([]*model, opts.threads)
 	for i := range grads {
-		grads[i] = newLike(m)
+		grads[i] = zeroModel()
 	}
 
 	step, firstEpoch := 0, 1
@@ -224,8 +203,7 @@ func run(opts options, w io.Writer) error {
 		_, _ = fmt.Fprintf(w, "epoch %2d lr %.5f train %.6f valid %.6f float-model label error %.1f cp (%.1f cp within %d) (%s)\n",
 			epoch, lr, trainLoss/float64(len(train)), validLoss, labelErr, nearErr, nearLevel, time.Since(epochStart).Round(time.Second))
 
-		ckpt := checkpoint{Epoch: epoch, Step: step, Positions: data.len(), Hidden: hidden,
-			Params: m.params(), AdamM: adamM.params(), AdamV: adamV.params()}
+		ckpt := newCheckpoint(epoch, step, data.len(), m, adamM, adamV)
 		if err := ckpt.save(opts.checkpoint); err != nil {
 			return fmt.Errorf("saving checkpoint: %w", err)
 		}
@@ -382,8 +360,8 @@ func adamStep(m, g, adamM, adamV *model, lr float64, step, batchSize int) {
 	correction1 := 1 - math.Pow(adamBeta1, float64(step))
 	correction2 := 1 - math.Pow(adamBeta2, float64(step))
 	stepSize := float32(lr * math.Sqrt(correction2) / correction1)
-	for k, group := range m.groups() {
-		p, gk, mk, vk, limit := group.values, gs[k], ms[k], vs[k], group.limit
+	for k, p := range m.params() {
+		gk, mk, vk, limit := gs[k], ms[k], vs[k], paramLimits[k]
 		for i := range p {
 			gi := gk[i] * scale
 			mk[i] = adamBeta1*mk[i] + (1-adamBeta1)*gi
@@ -440,15 +418,9 @@ func evaluate(m *model, data *dataset, positions []uint32, workers int) (loss, l
 
 func quantize(m *model) *nnue.Network {
 	n := &nnue.Network{}
-	for i, w := range m.ftWeights {
-		n.FeatureWeights[i] = int16(math.Round(float64(w) * nnue.QA))
-	}
-	for i, b := range m.ftBias {
-		n.FeatureBias[i] = int16(math.Round(float64(b) * nnue.QA))
-	}
-	for i, w := range m.outWeights {
-		n.OutputWeights[i] = int16(math.Round(float64(w) * nnue.QB))
-	}
+	quantizeInto(n.FeatureWeights[:], m.ftWeights, nnue.QA)
+	quantizeInto(n.FeatureBias[:], m.ftBias, nnue.QA)
+	quantizeInto(n.OutputWeights[:], m.outWeights, nnue.QB)
 	n.OutputBias = int32(math.Round(float64(m.outBias[0]) * nnue.QA * nnue.QB))
 	return n
 }
@@ -485,22 +457,24 @@ func whiteCP(out float32, blackToMove bool) float64 {
 }
 
 func dequantize(n *nnue.Network) *model {
-	m := &model{
-		ftWeights:  make([]float32, len(n.FeatureWeights)),
-		ftBias:     make([]float32, len(n.FeatureBias)),
-		outWeights: make([]float32, len(n.OutputWeights)),
-		outBias:    []float32{float32(n.OutputBias) / (nnue.QA * nnue.QB)},
-	}
-	for i, w := range n.FeatureWeights {
-		m.ftWeights[i] = float32(w) / nnue.QA
-	}
-	for i, b := range n.FeatureBias {
-		m.ftBias[i] = float32(b) / nnue.QA
-	}
-	for i, w := range n.OutputWeights {
-		m.outWeights[i] = float32(w) / nnue.QB
-	}
+	m := zeroModel()
+	dequantizeInto(m.ftWeights, n.FeatureWeights[:], nnue.QA)
+	dequantizeInto(m.ftBias, n.FeatureBias[:], nnue.QA)
+	dequantizeInto(m.outWeights, n.OutputWeights[:], nnue.QB)
+	m.outBias[0] = float32(n.OutputBias) / (nnue.QA * nnue.QB)
 	return m
+}
+
+func quantizeInto(dst []int16, src []float32, scale float64) {
+	for i, v := range src {
+		dst[i] = int16(math.Round(float64(v) * scale))
+	}
+}
+
+func dequantizeInto(dst []float32, src []int16, scale float32) {
+	for i, v := range src {
+		dst[i] = float32(v) / scale
+	}
 }
 
 func addInto(dst, src []float32) {

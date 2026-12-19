@@ -57,11 +57,7 @@ func Load(path string) (net *Network, err error) {
 	if err != nil {
 		return nil, err
 	}
-	defer func() {
-		if cerr := f.Close(); cerr != nil && err == nil {
-			err = cerr
-		}
-	}()
+	defer func() { err = errors.Join(err, f.Close()) }()
 	return Read(f)
 }
 
@@ -126,12 +122,12 @@ func (e *Evaluator) Evaluate(b *board.Board) eval.EvaluationScore {
 	e.update(&b.PieceBitboards)
 
 	us, them := 0, 1
-	whiteToMove := b.GetSideToMove() == "w"
-	if !whiteToMove {
+	blackToMove := b.BlackToMove()
+	if blackToMove {
 		us, them = 1, 0
 	}
 	score := e.output(&e.acc[us], &e.acc[them])
-	if !whiteToMove {
+	if blackToMove {
 		score = -score
 	}
 	return eval.EvaluationScore(score)

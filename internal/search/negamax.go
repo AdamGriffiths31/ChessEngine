@@ -56,7 +56,7 @@ func (m *MinimaxEngine) negamax(ctx context.Context, player movegen.Player, dept
 		return alpha
 	}
 
-	inCheck := m.generator.IsKingInCheck(b, player)
+	inCheck := movegen.IsKingInCheck(b, player)
 	if inCheck {
 		depth++
 	}
@@ -110,7 +110,7 @@ func (m *MinimaxEngine) negamax(ctx context.Context, player movegen.Player, dept
 		return m.quiescence(ctx, player, alpha, beta, ply)
 	}
 
-	pseudoMoves := m.generator.GeneratePseudoLegalMoves(b, player)
+	pseudoMoves := movegen.GeneratePseudoLegalMoves(b, player)
 	defer movegen.ReleaseMoveList(pseudoMoves)
 
 	m.scoreMoves(b, pseudoMoves, ply, ttMove)
@@ -177,7 +177,7 @@ func (m *MinimaxEngine) searchMoves(ctx context.Context, n *nodeInfo, hash uint6
 
 	evasions := allSquares
 	if n.inCheck {
-		evasions = m.generator.CheckEvasionMask(b, n.player)
+		evasions = movegen.CheckEvasionMask(b, n.player)
 	}
 
 	for i := range moves.Count {

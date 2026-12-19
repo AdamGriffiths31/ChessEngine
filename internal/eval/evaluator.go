@@ -13,7 +13,7 @@ const (
 
 // GetPieceValue returns the value of a piece in centipawns.
 func GetPieceValue(piece board.Piece) int {
-	return values.GetPieceValue(values.Piece(piece))
+	return values.GetPieceValue(byte(piece))
 }
 
 // PawnHashEntry represents a cached pawn structure evaluation.
@@ -73,8 +73,7 @@ func computeGamePhase(b *board.Board) int {
 }
 
 func evaluatePieceActivity(b *board.Board) int {
-	whiteArea := mobilityArea(b, true)
-	blackArea := mobilityArea(b, false)
+	whiteArea, blackArea := mobilityAreas(b)
 
 	return evaluateKnights(b, whiteArea, blackArea) +
 		evaluateBishops(b, whiteArea, blackArea) +

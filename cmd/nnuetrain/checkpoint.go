@@ -37,16 +37,18 @@ func loadCheckpoint(path string) (cp *checkpoint, err error) {
 	if err != nil {
 		return nil, err
 	}
-	defer func() {
-		if cerr := f.Close(); cerr != nil && err == nil {
-			err = cerr
-		}
-	}()
+	defer func() { err = errors.Join(err, f.Close()) }()
 	var c checkpoint
 	if err = gob.NewDecoder(f).Decode(&c); err != nil {
 		return nil, fmt.Errorf("reading checkpoint %s: %w", path, err)
 	}
 	return &c, nil
+}
+
+func newCheckpoint(epoch, step, positions int, m, adamM, adamV *model) checkpoint {
+	params, moments, velocities := m.params(), adamM.params(), adamV.params()
+	return checkpoint{Epoch: epoch, Step: step, Positions: positions, Hidden: hidden,
+		Params: params[:], AdamM: moments[:], AdamV: velocities[:]}
 }
 
 func (c *checkpoint) restore(positions int, m, adamM, adamV *model) error {
