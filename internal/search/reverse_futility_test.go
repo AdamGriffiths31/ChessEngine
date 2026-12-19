@@ -30,14 +30,15 @@ func TestTryReverseFutility_Declines(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			m := NewMinimaxEngine()
+			m := &searchState{MinimaxEngine: NewMinimaxEngine()}
 			b := testutil.MustFromFEN(t, tt.fen)
-			score, done := m.tryReverseFutility(b, movegen.White, tt.depth, tt.alpha, tt.beta, tt.staticEval, tt.inCheck)
+			m.board = b
+			score, done := m.tryReverseFutility(&nodeInfo{player: movegen.White, depth: tt.depth, alpha: tt.alpha, beta: tt.beta, stmEval: tt.staticEval, inCheck: tt.inCheck})
 			if done || score != 0 {
 				t.Errorf("= (%d, done=%v), want it to decline", score, done)
 			}
-			if m.searchState.searchStats.RFPCutoffs != 0 {
-				t.Errorf("RFPCutoffs = %d, want 0", m.searchState.searchStats.RFPCutoffs)
+			if m.stats.RFPCutoffs != 0 {
+				t.Errorf("RFPCutoffs = %d, want 0", m.stats.RFPCutoffs)
 			}
 		})
 	}

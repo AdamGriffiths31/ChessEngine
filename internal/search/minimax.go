@@ -12,18 +12,18 @@ import (
 	"github.com/AdamGriffiths31/ChessEngine/internal/nnue"
 )
 
-// State contains transient state for a single search operation
-type State struct {
-	killerTable      [MaxKillerDepth][2]board.Move
-	moveOrderBuffers [MaxKillerDepth][]int
-	searchStats      Stats
-	searchCancelled  bool
+// searchState belongs to one FindBestMove call. Only the engine's tables
+// and scratch buffers survive the search.
+type searchState struct {
+	*MinimaxEngine
+	board     *board.Board
+	config    Config
+	done      <-chan struct{}
+	cancelled bool
+	stats     Stats
 
-	staticEvalStack [MaxKillerDepth]eval.EvaluationScore
-
-	board  *board.Board
-	config Config
-	pv     *pvTable
+	zobristHistoryPly uint16
+	repetitionRootPly uint16
 }
 
 // MinimaxEngine implements negamax search. Opening book probing is not part of
@@ -35,27 +35,22 @@ type MinimaxEngine struct {
 	zobrist            *book.ZobristHash
 	historyTable       *HistoryTable
 	seeCalculator      *eval.SEECalculator
-	searchState        State
-
-	zobristHistory    [MaxGamePly]uint64
-	zobristHistoryPly uint16
-	repetitionRootPly uint16
+	searchStack
+	zobristHistory [MaxGamePly]uint64
 }
 
 // NewMinimaxEngine creates a search engine that evaluates with the built-in network.
 func NewMinimaxEngine() *MinimaxEngine {
-	engine := &MinimaxEngine{
+	return &MinimaxEngine{
 		evaluator:     nnue.NewDefaultEvaluator(),
 		zobrist:       book.GetPolyglotHash(),
 		historyTable:  NewHistoryTable(),
 		seeCalculator: eval.NewSEECalculator(),
 	}
-
-	return engine
 }
 
-func (m *MinimaxEngine) tryMove(move board.Move, player movegen.Player) (undo board.MoveUndo, ok bool) {
-	b := m.searchState.board
+func (m *searchState) tryMove(move board.Move, player movegen.Player) (undo board.MoveUndo, ok bool) {
+	b := m.board
 
 	undo, err := b.MakeMoveWithUndo(move)
 	if err != nil {
@@ -71,11 +66,6 @@ func (m *MinimaxEngine) tryMove(move board.Move, player movegen.Player) (undo bo
 }
 
 // FindBestMove searches for the best move.
-//
-// searchStats is reset unconditionally every call - callers reuse one engine
-// across a whole game's moves, and stats must describe exactly one search.
-// The transposition and history tables intentionally persist across calls;
-// ClearSearchState resets them for a genuinely new game.
 func (m *MinimaxEngine) FindBestMove(ctx context.Context, b *board.Board, player movegen.Player, config Config) Result {
 	if config.MaxTime > 0 {
 		var cancel context.CancelFunc
@@ -83,16 +73,16 @@ func (m *MinimaxEngine) FindBestMove(ctx context.Context, b *board.Board, player
 		defer cancel()
 	}
 
-	m.searchState.searchStats = Stats{}
+	state := searchState{MinimaxEngine: m, board: b, config: config, done: ctx.Done()}
 
 	b.SetHashUpdater(m)
 	b.InitializeHashFromPosition(m.zobrist.HashPosition)
 
-	if len(config.RepetitionHistory) > 0 {
-		m.seedRepetitionHistory(config.RepetitionHistory)
-	} else {
-		m.setupRepetitionHistory(b.GetHash())
+	history := config.RepetitionHistory
+	if len(history) == 0 {
+		history = []uint64{b.GetHash()}
 	}
+	state.seedRepetitionHistory(history)
 
 	startTime := time.Now()
 
@@ -102,7 +92,7 @@ func (m *MinimaxEngine) FindBestMove(ctx context.Context, b *board.Board, player
 
 	m.historyTable.Age()
 
-	return m.runIterativeDeepening(ctx, b, player, config, startTime)
+	return state.runIterativeDeepening(ctx, player, startTime)
 }
 
 // SetEvaluator sets the position evaluator
@@ -128,12 +118,9 @@ func (m *MinimaxEngine) TTStats() TTStats {
 	return TTStats{}
 }
 
-// ClearSearchState clears transient search state between different positions
+// ClearSearchState resets tables and buffers shared across searches.
 func (m *MinimaxEngine) ClearSearchState() {
-	m.searchState = State{}
-
-	m.zobristHistoryPly = 0
-	m.repetitionRootPly = 0
+	m.searchStack = searchStack{}
 
 	if m.transpositionTable != nil {
 		m.transpositionTable.Clear()

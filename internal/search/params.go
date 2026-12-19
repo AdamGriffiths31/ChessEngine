@@ -8,8 +8,8 @@ import (
 )
 
 const (
-	// MaxKillerDepth is the maximum depth for killer move tables
-	MaxKillerDepth = 128
+	// MaxSearchPly is the number of stack frames, including the terminal ply.
+	MaxSearchPly = 128
 	// MateDistanceThreshold is the threshold for detecting mate distances
 	MateDistanceThreshold = 1000
 	// MaxGamePly is the maximum number of plies to track for repetition detection

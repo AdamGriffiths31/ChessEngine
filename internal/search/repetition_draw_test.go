@@ -13,12 +13,12 @@ func TestRepetitionHistory_DetectsRepeatViaMakeUnmake(t *testing.T) {
 		t.Fatalf("bad FEN: %v", err)
 	}
 
-	engine := NewMinimaxEngine()
+	engine := &searchState{MinimaxEngine: NewMinimaxEngine()}
 	b.SetHashUpdater(engine)
 	b.InitializeHashFromPosition(engine.zobrist.HashPosition)
 
 	rootHash := b.GetHash()
-	engine.setupRepetitionHistory(rootHash)
+	engine.seedRepetitionHistory([]uint64{rootHash})
 
 	nb1c3 := board.Move{From: sq(1, 0), To: sq(2, 2), Promotion: board.Empty}
 	nc3b1 := board.Move{From: sq(2, 2), To: sq(1, 0), Promotion: board.Empty}
@@ -85,7 +85,7 @@ func TestIsDrawByRepetition_GameHistoryNeedsThreefold(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			engine := NewMinimaxEngine()
+			engine := &searchState{MinimaxEngine: NewMinimaxEngine()}
 			engine.seedRepetitionHistory(tt.history)
 
 			var got bool

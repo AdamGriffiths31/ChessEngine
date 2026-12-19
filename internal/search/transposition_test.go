@@ -76,8 +76,8 @@ func TestStoreProbeRoundTrip_AllEntryTypes(t *testing.T) {
 
 //nolint:gocyclo
 func TestProbeTT_BoundBasedCutoffDecisions(t *testing.T) {
-	newEngineWithEntry := func(depth int, score eval.EvaluationScore, entryType EntryType, move board.Move) (*MinimaxEngine, uint64) {
-		engine := NewMinimaxEngine()
+	newEngineWithEntry := func(depth int, score eval.EvaluationScore, entryType EntryType, move board.Move) (*searchState, uint64) {
+		engine := &searchState{MinimaxEngine: NewMinimaxEngine()}
 		engine.SetTranspositionTableSize(1)
 		hash := uint64(42)
 		engine.transpositionTable.Store(hash, depth, score, entryType, move)
@@ -102,10 +102,10 @@ func TestProbeTT_BoundBasedCutoffDecisions(t *testing.T) {
 		if ttMove != storedMove {
 			t.Errorf("ttMove = %+v, want %+v", ttMove, storedMove)
 		}
-		if got := engine.searchState.searchStats.TTCutoffs; got != 1 {
+		if got := engine.stats.TTCutoffs; got != 1 {
 			t.Errorf("TTCutoffs = %d, want 1", got)
 		}
-		if got := engine.searchState.searchStats.PVNodes; got != 1 {
+		if got := engine.stats.PVNodes; got != 1 {
 			t.Errorf("PVNodes = %d, want 1 (an exact TT entry resolves the node's true score)", got)
 		}
 	})
@@ -121,10 +121,10 @@ func TestProbeTT_BoundBasedCutoffDecisions(t *testing.T) {
 		if score != 300 {
 			t.Errorf("score = %d, want 300", score)
 		}
-		if got := engine.searchState.searchStats.TTCutoffs; got != 1 {
+		if got := engine.stats.TTCutoffs; got != 1 {
 			t.Errorf("TTCutoffs = %d, want 1 (lower-bound cutoff must count)", got)
 		}
-		if got := engine.searchState.searchStats.CutNodes; got != 1 {
+		if got := engine.stats.CutNodes; got != 1 {
 			t.Errorf("CutNodes = %d, want 1 (a lower-bound cutoff is a fail-high)", got)
 		}
 	})
@@ -169,13 +169,13 @@ func TestProbeTT_BoundBasedCutoffDecisions(t *testing.T) {
 		if score != 50 {
 			t.Errorf("score = %d, want 50", score)
 		}
-		if got := engine.searchState.searchStats.TTCutoffs; got != 0 {
+		if got := engine.stats.TTCutoffs; got != 0 {
 			t.Errorf("TTCutoffs = %d, want 0 (upper-bound cutoff is not counted, unlike exact/lower)", got)
 		}
-		if got := engine.searchState.searchStats.TTHits; got != 1 {
+		if got := engine.stats.TTHits; got != 1 {
 			t.Errorf("TTHits = %d, want 1", got)
 		}
-		if got := engine.searchState.searchStats.AllNodes; got != 1 {
+		if got := engine.stats.AllNodes; got != 1 {
 			t.Errorf("AllNodes = %d, want 1 (an upper-bound cutoff is a fail-low, counted despite not being a TTCutoff)", got)
 		}
 	})
@@ -223,10 +223,10 @@ func TestProbeTT_BoundBasedCutoffDecisions(t *testing.T) {
 		if ttMove != storedMove {
 			t.Errorf("ttMove = %+v, want %+v (TT move still returned for ordering)", ttMove, storedMove)
 		}
-		if got := engine.searchState.searchStats.TTCutoffs; got != 0 {
+		if got := engine.stats.TTCutoffs; got != 0 {
 			t.Errorf("TTCutoffs = %d, want 0", got)
 		}
-		if got := engine.searchState.searchStats.TTHits; got != 1 {
+		if got := engine.stats.TTHits; got != 1 {
 			t.Errorf("TTHits = %d, want 1 (still counts as a hit)", got)
 		}
 	})
@@ -242,7 +242,7 @@ func TestProbeTT_BoundBasedCutoffDecisions(t *testing.T) {
 	})
 
 	t.Run("miss leaves bounds untouched and reports not done", func(t *testing.T) {
-		engine := NewMinimaxEngine()
+		engine := &searchState{MinimaxEngine: NewMinimaxEngine()}
 		engine.SetTranspositionTableSize(1)
 
 		ttMove, score, alphaOut, betaOut, done := engine.probeTT(0xDEADBEEF, 4, 0, 100, 200)
@@ -366,8 +366,8 @@ func TestStore_CollisionEvictsShallowerEntryOfSameAge(t *testing.T) {
 	if !foundB || entryB.Score != 200 {
 		t.Fatalf("hashB was not stored anywhere: found=%v entry=%+v", foundB, entryB)
 	}
-	if tt.collisions == 0 {
-		t.Fatalf("expected the hashA/hashB collision to be counted, collisions=%d", tt.collisions)
+	if tt.Stats().Collisions == 0 {
+		t.Fatalf("expected the hashA/hashB collision to be counted, collisions=%d", tt.Stats().Collisions)
 	}
 
 	tt.Store(hashC, 3, 300, EntryExact, board.Move{})

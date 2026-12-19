@@ -2,8 +2,10 @@
 package search
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/AdamGriffiths31/ChessEngine/internal/board"
@@ -11,306 +13,185 @@ import (
 	"github.com/AdamGriffiths31/ChessEngine/internal/movegen"
 )
 
-type rootSearch struct {
-	player, opponent movegen.Player
-	moves            *movegen.MoveList
-
-	scores []eval.EvaluationScore
-	exact  []bool
-
-	partialScore eval.EvaluationScore
-	partialMove  board.Move
-
-	startTime time.Time
+type rootCandidate struct {
+	RootMove
+	exact bool
 }
 
-func (m *MinimaxEngine) runIterativeDeepening(ctx context.Context, b *board.Board, player movegen.Player, config Config, startTime time.Time) Result {
-	m.searchState.board = b
-	m.searchState.config = config
+type rootSearch struct {
+	player  movegen.Player
+	moves   []rootCandidate
+	partial RootMove
+	start   time.Time
+}
 
-	pseudoMoves := movegen.GeneratePseudoLegalMoves(b, player)
-	defer movegen.ReleaseMoveList(pseudoMoves)
+// Keep the initial move ordering, including its tie breaks. Only the first
+// legal move is needed as a fallback if the search stops before depth one.
+func (m *searchState) rootCandidates(player movegen.Player) []rootCandidate {
+	b := m.board
+	var ttMove board.Move
+	if entry := m.lookupTT(b.GetHash()); entry != nil {
+		ttMove = entry.GetMove()
+	}
+	picker := m.fullMovePicker(player, 0, ttMove)
+	defer movegen.ReleaseMoveList(picker.list)
+	candidates := make([]rootCandidate, 0, picker.list.Count)
+	for {
+		move, ok := picker.next(m)
+		if !ok {
+			break
+		}
+		if len(candidates) == 0 {
+			undo, ok := m.tryMove(move, player)
+			if !ok {
+				continue
+			}
+			b.UnmakeMove(undo)
+		}
+		candidates = append(candidates, rootCandidate{RootMove: RootMove{Move: move}})
+	}
+	return candidates
+}
 
-	m.orderMovesAtRoot(b, pseudoMoves, m.probeRootTTMove(b))
-
-	firstLegal, hasLegal := m.firstLegalRootMove(pseudoMoves, player)
-	if !hasLegal {
+func (m *searchState) runIterativeDeepening(ctx context.Context, player movegen.Player, startTime time.Time) Result {
+	b, config := m.board, &m.config
+	rs := rootSearch{player: player, start: startTime, moves: m.rootCandidates(player)}
+	if len(rs.moves) == 0 {
 		score := eval.DrawScore
 		if movegen.IsKingInCheck(b, player) {
 			score = -eval.MateScore
 		}
-		return Result{
-			BestMove: board.Move{},
-			Score:    score,
-			Stats:    Stats{StopReason: StopReasonNoLegalMoves},
-		}
+		return Result{Score: score, Stats: Stats{StopReason: StopReasonNoLegalMoves}}
 	}
 
-	lastCompletedBestMove := firstLegal
-	lastCompletedScore := eval.EvaluationScore(0)
-	lastCompletedDepth := 0
-	var finalStats Stats
-
-	m.searchState.pv = newPVTable(min(config.MaxDepth+PVArrayMargin, MaxKillerDepth+1))
-	pv := m.searchState.pv
-
-	rs := &rootSearch{
-		player:    player,
-		opponent:  oppositePlayer(player),
-		moves:     pseudoMoves,
-		scores:    make([]eval.EvaluationScore, pseudoMoves.Count),
-		exact:     make([]bool, pseudoMoves.Count),
-		startTime: startTime,
-	}
-
-	for currentDepth := 1; currentDepth <= config.MaxDepth; currentDepth++ {
-		m.searchState.searchCancelled = false
-		rs.partialScore = -scoreInfinity
-
-		pv.reset()
-
-		if ctx.Err() != nil || (config.MaxTime > 0 && time.Since(startTime) >= config.MaxTime) ||
-			(config.MaxNodes > 0 && m.searchState.searchStats.NodesSearched >= config.MaxNodes) {
+	best := rs.moves[0].RootMove
+	stats := &m.stats
+	m.prepareStack(config.MaxDepth)
+	for depth := 1; depth <= config.MaxDepth; depth++ {
+		if ctx.Err() != nil || rs.expired(config.MaxTime) || (config.MaxNodes > 0 && stats.NodesSearched >= config.MaxNodes) {
 			break
 		}
 
-		bestScore, bestMove, failLows, failHighs := m.searchWithAspiration(ctx, rs, currentDepth, lastCompletedScore)
-
-		finalStats.adoptCounters(m.searchState.searchStats)
-		finalStats.Depth = currentDepth
-
-		if !m.searchState.searchCancelled && (config.MaxTime == 0 || time.Since(startTime) < config.MaxTime) {
-			lastCompletedBestMove = bestMove
-			lastCompletedScore = bestScore
-			lastCompletedDepth = currentDepth
-			m.recordIteration(&finalStats, rs, currentDepth, bestScore, bestMove, failLows, failHighs)
-
-			if bestScore >= eval.MateScore-1 || bestScore <= -eval.MateScore+1 {
-				finalStats.StopReason = StopReasonMate
-				break
+		m.resetPV()
+		it := m.searchWithAspiration(&rs, depth, best.Score)
+		if m.cancelled || rs.expired(config.MaxTime) {
+			if rs.partial.Score > best.Score {
+				best = rs.partial
+				stats.PrincipalVariation = []board.Move{best.Move}
 			}
-
-			if shouldStopOnSoftTime(config.SoftTime, softElapsed(config, startTime), finalStats.Iterations) {
-				finalStats.StopReason = StopReasonTime
-				break
-			}
-
-			if config.SoftNodes > 0 && finalStats.NodesSearched >= config.SoftNodes {
-				finalStats.StopReason = StopReasonNodes
-				break
-			}
-		} else if rs.partialScore > lastCompletedScore {
-			lastCompletedBestMove = rs.partialMove
-			lastCompletedScore = rs.partialScore
-			finalStats.PrincipalVariation = []board.Move{rs.partialMove}
+			break
 		}
-	}
 
-	if finalStats.StopReason == "" {
+		best = RootMove{Move: it.BestMove, Score: it.Score}
+		it.Nodes, it.Elapsed = stats.NodesSearched, time.Since(startTime)
+		stats.Depth = depth
+		stats.Iterations = append(stats.Iterations, it)
+		stats.RootMoves = rs.rankMoves(MaxLoggedRootMoves)
+		// Save the completed line before the next iteration reuses the stack.
+		stats.PrincipalVariation = append(stats.PrincipalVariation[:0], m.plies[0].pv...)
+
 		switch {
-		case lastCompletedDepth >= config.MaxDepth:
-			finalStats.StopReason = StopReasonDepth
-		case errors.Is(ctx.Err(), context.Canceled):
-			finalStats.StopReason = StopReasonCancelled
-		case config.MaxNodes > 0 && finalStats.NodesSearched >= config.MaxNodes:
-			finalStats.StopReason = StopReasonNodes
+		case best.Score >= eval.MateScore-1 || best.Score <= -eval.MateScore+1:
+			stats.StopReason = StopReasonMate
+		case shouldStopOnSoftTime(config.SoftTime, softElapsed(*config, startTime), stats.Iterations):
+			stats.StopReason = StopReasonTime
+		case config.SoftNodes > 0 && stats.NodesSearched >= config.SoftNodes:
+			stats.StopReason = StopReasonNodes
 		default:
-			finalStats.StopReason = StopReasonTime
+			continue
+		}
+		break
+	}
+
+	if stats.StopReason == "" {
+		switch {
+		case stats.Depth >= config.MaxDepth:
+			stats.StopReason = StopReasonDepth
+		case errors.Is(ctx.Err(), context.Canceled):
+			stats.StopReason = StopReasonCancelled
+		case config.MaxNodes > 0 && stats.NodesSearched >= config.MaxNodes:
+			stats.StopReason = StopReasonNodes
+		default:
+			stats.StopReason = StopReasonTime
 		}
 	}
-	finalStats.Time = time.Since(startTime)
-	finalStats.Depth = lastCompletedDepth
-
-	return Result{
-		BestMove: lastCompletedBestMove,
-		Score:    lastCompletedScore,
-		Stats:    finalStats,
-	}
+	stats.Time = time.Since(startTime)
+	return Result{BestMove: best.Move, Score: best.Score, Stats: *stats}
 }
 
-func (m *MinimaxEngine) probeRootTTMove(b *board.Board) board.Move {
-	if m.transpositionTable == nil {
-		return board.Move{}
-	}
-	m.searchState.searchStats.TTProbes++
-	entry, found := m.transpositionTable.Probe(b.GetHash())
-	if !found {
-		return board.Move{}
-	}
-	m.searchState.searchStats.TTHits++
-	return entry.GetMove()
+func (rs *rootSearch) expired(limit time.Duration) bool {
+	return limit > 0 && time.Since(rs.start) >= limit
 }
 
-func (m *MinimaxEngine) searchWithAspiration(ctx context.Context, rs *rootSearch, depth int, prevScore eval.EvaluationScore) (bestScore eval.EvaluationScore, bestMove board.Move, failLows, failHighs int) {
-	useAspirationWindow := depth > 1
-	window := eval.EvaluationScore(AspirationWindow)
-
-	for {
-		alpha := -scoreInfinity
-		beta := scoreInfinity
-		if useAspirationWindow {
-			alpha = prevScore - window
-			beta = prevScore + window
-		}
-
-		bestScore, bestMove = m.searchRootMoves(ctx, rs, depth, alpha, beta)
-
-		if !useAspirationWindow || (bestScore > prevScore-window && bestScore < prevScore+window) {
-			return bestScore, bestMove, failLows, failHighs
-		}
-
-		if bestScore <= prevScore-window {
-			failLows++
-		} else {
-			failHighs++
-		}
-		window *= 2
-
-		if window > 1000 {
-			useAspirationWindow = false
+func (m *searchState) searchWithAspiration(rs *rootSearch, depth int, prevScore eval.EvaluationScore) Iteration {
+	it := Iteration{Depth: depth}
+	rs.partial = RootMove{Score: -scoreInfinity}
+	for window := eval.EvaluationScore(AspirationWindow); depth > 1 && window <= 1000; window *= 2 {
+		alpha, beta := prevScore-window, prevScore+window
+		it.Score, it.BestMove = m.searchRootMoves(rs, depth, alpha, beta)
+		switch {
+		case it.Score <= alpha:
+			it.AspirationFailLows++
+		case it.Score >= beta:
+			it.AspirationFailHighs++
+		default:
+			return it
 		}
 	}
+	it.Score, it.BestMove = m.searchRootMoves(rs, depth, -scoreInfinity, scoreInfinity)
+	return it
 }
 
-func (m *MinimaxEngine) searchRootMoves(ctx context.Context, rs *rootSearch, depth int, alpha, beta eval.EvaluationScore) (bestScore eval.EvaluationScore, bestMove board.Move) {
-	b := m.searchState.board
-	pv := m.searchState.pv
-	maxTime := m.searchState.config.MaxTime
+func (m *searchState) searchRootMoves(rs *rootSearch, depth int, alpha, beta eval.EvaluationScore) (eval.EvaluationScore, board.Move) {
 
-	bestScore = -scoreInfinity
+	n := nodeInfo{player: rs.player, depth: depth, alpha: alpha, beta: beta, collectPV: true}
+	best := RootMove{Score: -scoreInfinity}
 	searched := 0
-
-	for i := range rs.scores {
-		rs.scores[i] = -scoreInfinity
-		rs.exact[i] = false
-	}
-
-	for moveIdx := range rs.moves.Count {
-		move := rs.moves.Moves[moveIdx]
-		if m.searchState.searchCancelled {
+	for i := range rs.moves {
+		if m.cancelled || (searched > 0 && rs.expired(m.config.MaxTime)) {
 			break
 		}
-
+		candidate := &rs.moves[i]
+		move := candidate.Move
+		candidate.Score, candidate.exact = -scoreInfinity, false
 		undo, ok := m.tryMove(move, rs.player)
 		if !ok {
 			continue
 		}
 
-		m.addHistory(b.GetHash())
-
-		pv.clearPly(1)
-
-		score, fullWindow := m.searchRootMove(ctx, rs.opponent, depth, alpha, beta, searched == 0)
-
-		b.UnmakeMove(undo)
-
+		searched++
+		m.addHistory(m.board.GetHash())
+		m.plies[1].clearPV()
+		score := m.searchChild(&n, move, false, searched, alpha)
+		m.board.UnmakeMove(undo)
 		m.removeHistory()
 
-		if !m.searchState.searchCancelled && score > alpha && score > rs.partialScore {
-			rs.partialScore, rs.partialMove = score, move
+		candidate.Score = score
+		// A scout inside the window always gets a full-window re-search.
+		candidate.exact = score > alpha && score < beta
+		if !m.cancelled && score > alpha && score > rs.partial.Score {
+			rs.partial = candidate.RootMove
 		}
-
-		rs.scores[moveIdx] = score
-		rs.exact[moveIdx] = fullWindow && score > alpha && score < beta
-
-		if score > bestScore {
-			bestScore = score
-			bestMove = move
-
-			if score > alpha {
-				alpha = score
-			}
-
-			pv.store(0, move)
+		if score > best.Score {
+			best = candidate.RootMove
+			alpha = max(alpha, score)
+			m.storePV(0, move)
 		}
+	}
+	return best.Score, best.Move
+}
 
-		searched++
-
-		if maxTime > 0 && time.Since(rs.startTime) >= maxTime {
+// rankMoves preserves the previous search order for tied scores.
+func (rs *rootSearch) rankMoves(limit int) []RootMove {
+	slices.SortStableFunc(rs.moves, func(a, b rootCandidate) int { return cmp.Compare(b.Score, a.Score) })
+	out := make([]RootMove, 0, limit)
+	for _, candidate := range rs.moves {
+		if len(out) == limit {
 			break
 		}
-	}
-
-	return bestScore, bestMove
-}
-
-func (m *MinimaxEngine) searchRootMove(ctx context.Context, opponent movegen.Player, depth int, alpha, beta eval.EvaluationScore, first bool) (score eval.EvaluationScore, fullWindow bool) {
-	if first {
-		return -m.negamax(ctx, opponent, depth-1, -beta, -alpha, 1, true), true
-	}
-
-	score = -m.negamax(ctx, opponent, depth-1, -alpha-1, -alpha, 1, true)
-	if score > alpha && score < beta {
-		return -m.negamax(ctx, opponent, depth-1, -beta, -alpha, 1, true), true
-	}
-	return score, false
-}
-
-func (m *MinimaxEngine) recordIteration(stats *Stats, rs *rootSearch, depth int, bestScore eval.EvaluationScore, bestMove board.Move, failLows, failHighs int) {
-	stats.Iterations = append(stats.Iterations, Iteration{
-		Depth:    depth,
-		Score:    bestScore,
-		BestMove: bestMove,
-		Nodes:    m.searchState.searchStats.NodesSearched,
-		Elapsed:  time.Since(rs.startTime),
-
-		AspirationFailLows:  failLows,
-		AspirationFailHighs: failHighs,
-	})
-	stats.RootMoves = topRootMoves(rs.moves, rs.scores, rs.exact, MaxLoggedRootMoves)
-
-	reorderRootMoves(rs.moves, rs.scores)
-
-	stats.PrincipalVariation = m.searchState.pv.lineAt(0)
-}
-
-func (m *MinimaxEngine) firstLegalRootMove(moves *movegen.MoveList, player movegen.Player) (board.Move, bool) {
-	for i := range moves.Count {
-		undo, ok := m.tryMove(moves.Moves[i], player)
-		if !ok {
-			continue
+		if candidate.exact {
+			out = append(out, candidate.RootMove)
 		}
-		m.searchState.board.UnmakeMove(undo)
-		return moves.Moves[i], true
-	}
-	return board.Move{}, false
-}
-
-func topRootMoves(moves *movegen.MoveList, scores []eval.EvaluationScore, exact []bool, n int) []RootMove {
-	count := min(moves.Count, len(scores))
-	out := make([]RootMove, 0, n)
-	for i := range count {
-		if !exact[i] {
-			continue
-		}
-		rm := RootMove{Move: moves.Moves[i], Score: scores[i]}
-		pos := len(out)
-		for pos > 0 && out[pos-1].Score < rm.Score {
-			pos--
-		}
-		if pos >= n {
-			continue
-		}
-		if len(out) < n {
-			out = append(out, RootMove{})
-		}
-		copy(out[pos+1:], out[pos:])
-		out[pos] = rm
 	}
 	return out
-}
-
-func reorderRootMoves(moveList *movegen.MoveList, scores []eval.EvaluationScore) {
-	count := min(moveList.Count, len(scores))
-	for i := 1; i < count; i++ {
-		mv, sc := moveList.Moves[i], scores[i]
-		j := i - 1
-		for j >= 0 && scores[j] < sc {
-			moveList.Moves[j+1] = moveList.Moves[j]
-			scores[j+1] = scores[j]
-			j--
-		}
-		moveList.Moves[j+1] = mv
-		scores[j+1] = sc
-	}
 }

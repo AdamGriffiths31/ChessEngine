@@ -41,3 +41,17 @@ func TestFindBestMove_SoftNodesFinishesTheIteration(t *testing.T) {
 		t.Errorf("stop reason = %q, want %q", res.Stats.StopReason, StopReasonNodes)
 	}
 }
+
+func TestSearchAfterNodeLimit(t *testing.T) {
+	engine := NewMinimaxEngine()
+	b := testutil.MustFromFEN(t, middlegameFEN)
+	const limit = 1024
+	first := engine.FindBestMove(t.Context(), b, movegen.White, Config{MaxDepth: 64, MaxNodes: limit})
+	if first.Stats.StopReason != StopReasonNodes {
+		t.Fatalf("first search stopped at %q, want node limit", first.Stats.StopReason)
+	}
+	second := engine.FindBestMove(t.Context(), b, movegen.White, Config{MaxDepth: 6})
+	if second.Stats.StopReason != StopReasonDepth || second.Stats.Depth != 6 || second.Stats.NodesSearched <= limit {
+		t.Fatalf("second search stopped at %q, depth %d after %d nodes", second.Stats.StopReason, second.Stats.Depth, second.Stats.NodesSearched)
+	}
+}
