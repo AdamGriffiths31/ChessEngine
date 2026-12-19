@@ -184,8 +184,7 @@ type HashUpdater interface {
 type State struct {
 	CastlingRights  CastlingRights
 	EnPassantSquare Square
-	HasEnPassant    bool
-	BlackToMove     bool
+	HashedEnPassant bool
 }
 
 // GetPawnHash returns a hash of only pawn positions for pawn structure caching
@@ -206,8 +205,7 @@ func (b *Board) GetCurrentBoardState() State {
 	return State{
 		CastlingRights:  b.castlingRights,
 		EnPassantSquare: b.enPassantSquare,
-		HasEnPassant:    b.hasEnPassant,
-		BlackToMove:     b.blackToMove,
+		HashedEnPassant: b.hasEnPassant && b.HasEnPassantCapturer(),
 	}
 }
 

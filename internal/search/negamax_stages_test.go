@@ -1,7 +1,6 @@
 package search
 
 import (
-	"context"
 	"testing"
 
 	"github.com/AdamGriffiths31/ChessEngine/internal/board"
@@ -19,8 +18,8 @@ func stageMove() board.Move {
 	}
 }
 
-func newEngineWithTT() *MinimaxEngine {
-	m := NewMinimaxEngine()
+func newStateWithTT() *searchState {
+	m := &searchState{MinimaxEngine: NewMinimaxEngine()}
 	m.SetTranspositionTableSize(1)
 	return m
 }
@@ -41,20 +40,20 @@ func TestTryNullMove_Declines(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			m := NewMinimaxEngine()
+			m := &searchState{MinimaxEngine: NewMinimaxEngine()}
 			b := testutil.MustFromFEN(t, tt.fen)
-			m.searchState.board = b
+			m.board = b
 			staticEval := m.evaluator.Evaluate(b)
 			if tt.beta == eval.MateScore {
 				staticEval = eval.MateScore
 			}
 
-			score, done := m.tryNullMove(context.Background(), b, movegen.White, 5, tt.beta, 1, staticEval, tt.inCheck)
+			score, done := m.tryNullMove(&nodeInfo{player: movegen.White, depth: 5, beta: tt.beta, ply: 1, stmEval: staticEval, inCheck: tt.inCheck})
 
 			if done || score != 0 {
 				t.Errorf("tryNullMove = (%d, done=%v), want it to decline", score, done)
 			}
-			stats := m.searchState.searchStats
+			stats := m.stats
 			if stats.NullMoves != 0 {
 				t.Errorf("NullMoves = %d, want 0", stats.NullMoves)
 			}
@@ -69,17 +68,17 @@ func TestTryNullMove_Declines(t *testing.T) {
 }
 
 func TestTryNullMove_CutsOffWhenOpponentIsLost(t *testing.T) {
-	m := NewMinimaxEngine()
+	m := &searchState{MinimaxEngine: NewMinimaxEngine()}
 	b := testutil.MustFromFEN(t, "rnb1kbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1")
-	m.searchState.board = b
+	m.board = b
 	staticEval := m.evaluator.Evaluate(b)
 
-	score, done := m.tryNullMove(context.Background(), b, movegen.White, 5, 0, 1, staticEval, false)
+	score, done := m.tryNullMove(&nodeInfo{player: movegen.White, depth: 5, ply: 1, stmEval: staticEval})
 
 	if !done {
 		t.Fatalf("expected a null-move cutoff, got done=false (score=%d)", score)
 	}
-	stats := m.searchState.searchStats
+	stats := m.stats
 	if stats.NullCutoffs != 1 {
 		t.Errorf("NullCutoffs = %d, want 1", stats.NullCutoffs)
 	}
@@ -89,24 +88,55 @@ func TestTryNullMove_CutsOffWhenOpponentIsLost(t *testing.T) {
 }
 
 func TestRecordCutoff_SkipsKillerAndHistoryForCapture(t *testing.T) {
-	m := newEngineWithTT()
+	m := newStateWithTT()
 	move := stageMove()
 	move.IsCapture = true
 	const ply = 3
 	const depth = 4
 
-	m.recordCutoff(move, depth, ply, 2, stageTTHash, eval.EvaluationScore(50), nil, 0)
+	m.recordCutoff(&nodeInfo{depth: depth, ply: ply, hash: stageTTHash}, move, 2, eval.EvaluationScore(50), nil)
 
-	if m.isKillerMove(move, ply) {
+	if m.plies[ply].isKillerMove(move) {
 		t.Errorf("capture must not be stored as killer")
 	}
 	if m.historyTable.GetHistoryScore(move) != 0 {
 		t.Errorf("capture history should stay 0, got %d", m.historyTable.GetHistoryScore(move))
 	}
-	if m.searchState.searchStats.TotalCutoffs != 1 {
-		t.Errorf("TotalCutoffs = %d, want 1", m.searchState.searchStats.TotalCutoffs)
+	if m.stats.TotalCutoffs != 1 {
+		t.Errorf("TotalCutoffs = %d, want 1", m.stats.TotalCutoffs)
 	}
-	if m.searchState.searchStats.FirstMoveCutoffs != 0 {
-		t.Errorf("FirstMoveCutoffs = %d, want 0 (legalMoveCount==2)", m.searchState.searchStats.FirstMoveCutoffs)
+	if m.stats.FirstMoveCutoffs != 0 {
+		t.Errorf("FirstMoveCutoffs = %d, want 0 (legalMoveCount==2)", m.stats.FirstMoveCutoffs)
+	}
+}
+
+func TestAllMovesPruned(t *testing.T) {
+	for _, tc := range []struct {
+		name, fen string
+		depth     int
+		want      eval.EvaluationScore
+	}{
+		{"quiet moves return alpha", "4k3/8/8/8/8/8/P7/4K3 w - - 0 1", 1, 500},
+		{"capture returns stand pat", "4k3/8/8/8/8/1p6/P7/4K3 w - - 0 1", 0, 10},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := newStateWithTT()
+			m.board = testutil.MustFromFEN(t, tc.fen)
+			n := nodeInfo{player: movegen.White, depth: tc.depth, ply: 1, hash: stageTTHash, stmEval: 10, alpha: 500, beta: 501}
+			if got := m.searchMoves(&n, board.Move{}); got != tc.want {
+				t.Fatalf("score = %d, want %d", got, tc.want)
+			}
+			if m.stats.NodesSearched != 0 || m.board.ToFEN() != tc.fen {
+				t.Fatal("expected no child searches and a restored board")
+			}
+			entry, stored := m.transpositionTable.Probe(n.hash)
+			if tc.depth == 0 {
+				if m.stats.DeltaPruned != 1 || !stored || entry.GetType() != EntryUpperBound {
+					t.Error("expected one delta prune and a cached upper bound")
+				}
+			} else if m.stats.FutilityPrunes == 0 || stored {
+				t.Error("expected quiet pruning without a terminal table entry")
+			}
+		})
 	}
 }

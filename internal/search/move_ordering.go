@@ -7,7 +7,6 @@ import (
 )
 
 const (
-	scoreTTMove        = 3000000
 	scoreGoodCapture   = 1000000
 	scoreEqualCapture  = 900000
 	scoreKiller        = 500000
@@ -21,15 +20,12 @@ const (
 	worstCaptureOffset = 1000
 )
 
-func (m *MinimaxEngine) orderBuffer(ply, n int) []int {
-	buf := m.searchState.moveOrderBuffers[ply]
-	if cap(buf) < n {
-		buf = make([]int, n)
-	} else {
-		buf = buf[:n]
+func (p *plyState) orderBuffer(n int) []int {
+	if cap(p.scores) < n {
+		p.scores = make([]int, n)
 	}
-	m.searchState.moveOrderBuffers[ply] = buf
-	return buf
+	p.scores = p.scores[:n]
+	return p.scores
 }
 
 func getAbsPieceValue(piece board.Piece) int {
@@ -40,77 +36,135 @@ func getAbsPieceValue(piece board.Piece) int {
 	return value
 }
 
-func (m *MinimaxEngine) pickNextMove(moveList *movegen.MoveList, startIndex, ply int) {
-	if startIndex >= moveList.Count-1 {
-		return
-	}
-
-	buffer := m.searchState.moveOrderBuffers[ply]
-	bestIdx := startIndex
-	bestScore := buffer[startIndex]
-
-	for i := startIndex + 1; i < moveList.Count; i++ {
-		if buffer[i] > bestScore {
-			bestScore = buffer[i]
-			bestIdx = i
-		}
-	}
-
-	if bestIdx != startIndex {
-		moveList.Moves[startIndex], moveList.Moves[bestIdx] =
-			moveList.Moves[bestIdx], moveList.Moves[startIndex]
-		buffer[startIndex], buffer[bestIdx] =
-			buffer[bestIdx], buffer[startIndex]
-	}
+type movePicker struct {
+	list     *movegen.MoveList
+	scores   []int
+	evasions board.Bitboard
+	index    int
+	ttFirst  bool
 }
 
-func (m *MinimaxEngine) scoreMoves(b *board.Board, moveList *movegen.MoveList, ply int, ttMove board.Move) {
-	buffer := m.orderBuffer(ply, moveList.Count)
+// Search captures and promotions in quiescence, but all evasions in check.
+func (m *searchState) newMovePicker(n *nodeInfo, ttMove board.Move) movePicker {
+	if n.depth == 0 && !n.inCheck {
+		list := movegen.GenerateCaptures(m.board, n.player)
+		frame := &m.plies[n.ply]
+		frame.scoreCaptures(list)
+		return movePicker{list: list, scores: frame.scores, evasions: allSquares}
+	}
+	p := m.fullMovePicker(n.player, n.ply, ttMove)
+	if n.inCheck {
+		p.evasions = movegen.CheckEvasionMask(m.board, n.player)
+	}
+	return p
+}
 
-	for i := range moveList.Count {
-		move := moveList.Moves[i]
+func (m *searchState) fullMovePicker(player movegen.Player, ply int, ttMove board.Move) movePicker {
+	list := movegen.GeneratePseudoLegalMoves(m.board, player)
+	frame := &m.plies[ply]
+	p := movePicker{list: list, scores: frame.orderBuffer(list.Count), evasions: allSquares}
+	// The TT stores only move identity. Use the generated move for its complete
+	// flags, and the same swap as normal selection to preserve tie order.
+	moves := list.Moves[:list.Count]
+	if ttMove.IsValid() {
+		for i := range moves {
+			if sameMove(&moves[i], &ttMove) {
+				moves[0], moves[i] = moves[i], moves[0]
+				p.ttFirst = true
+				break
+			}
+		}
+	}
+	// Descendants can update history. Freeze quiet scores before searching
+	// the TT move, but defer capture evaluation until another move is needed.
+	for i, move := range moves {
 		score := 0
+		if move.IsCapture && !p.ttFirst {
+			score = m.getCaptureScore(m.board, move)
+		}
+		if move.HasPromotion() {
+			score += promotionScore(move.Promotion)
+		}
+		if !move.IsCapture && frame.isKillerMove(move) {
+			score = scoreKiller
+		}
+		if move.IsQuiet() {
+			score += int(m.historyTable.GetHistoryScore(move)) * historyScoreScale
+		}
+		p.scores[i] = score
+	}
+	return p
+}
 
-		if sameMove(&move, &ttMove) {
-			score = scoreTTMove
-		} else {
+func promotionScore(piece board.Piece) int {
+	switch piece {
+	case board.WhiteQueen, board.BlackQueen:
+		return scoreQueenPromo
+	case board.WhiteRook, board.BlackRook:
+		return scoreRookPromo
+	case board.WhiteBishop, board.BlackBishop, board.WhiteKnight, board.BlackKnight:
+		return scoreMinorPromo
+	}
+	return 0
+}
+
+func (p *movePicker) pick(m *searchState, i int) {
+	if p.ttFirst {
+		if i == 0 {
+			return
+		}
+		for j := i; j < p.list.Count; j++ {
+			move := p.list.Moves[j]
 			if move.IsCapture {
-				score = m.getCaptureScore(b, move)
-			}
-
-			if move.HasPromotion() {
-				switch move.Promotion {
-				case board.WhiteQueen, board.BlackQueen:
-					score += scoreQueenPromo
-				case board.WhiteRook, board.BlackRook:
-					score += scoreRookPromo
-				case board.WhiteBishop, board.BlackBishop, board.WhiteKnight, board.BlackKnight:
-					score += scoreMinorPromo
-				}
-			}
-
-			if !move.IsCapture && m.isKillerMove(move, ply) {
-				score = scoreKiller
-			}
-
-			if move.IsQuiet() {
-				score += int(m.historyTable.GetHistoryScore(move)) * historyScoreScale
+				p.scores[j] += m.getCaptureScore(m.board, move)
 			}
 		}
+		p.ttFirst = false
+	}
 
-		buffer[i] = score
+	best, score := i, p.scores[i]
+	for j := i + 1; j < len(p.scores); j++ {
+		if p.scores[j] > score {
+			best, score = j, p.scores[j]
+		}
+	}
+	if i != best {
+		moves := p.list.Moves
+		moves[i], moves[best] = moves[best], moves[i]
+		p.scores[i], p.scores[best] = p.scores[best], p.scores[i]
 	}
 }
 
-func (m *MinimaxEngine) orderMovesAtRoot(b *board.Board, moveList *movegen.MoveList, ttMove board.Move) {
-	m.scoreMoves(b, moveList, 0, ttMove)
-	for i := range moveList.Count - 1 {
-		m.pickNextMove(moveList, i, 0)
+// next requires the parent position to be restored before every call.
+func (p *movePicker) next(m *searchState) (board.Move, bool) {
+	for p.index < p.list.Count {
+		i := p.index
+		p.index++
+		if i+1 < p.list.Count {
+			p.pick(m, i)
+		}
+		move := p.list.Moves[i]
+		if !cannotEvade(&move, p.evasions) {
+			return move, true
+		}
 	}
+	return board.Move{}, false
 }
 
-func (m *MinimaxEngine) scoreCaptures(moveList *movegen.MoveList, ply int) {
-	buffer := m.orderBuffer(ply, moveList.Count)
+func cannotEvade(move *board.Move, evasions board.Bitboard) bool {
+	if evasions == allSquares || move.IsEnPassant || move.Piece == board.WhiteKing || move.Piece == board.BlackKing {
+		return false
+	}
+	return !evasions.HasBit(move.To.Index())
+}
+
+// Include skipped pseudo-legal moves, as required by the history malus.
+func (p *movePicker) earlierMoves() []board.Move {
+	return p.list.Moves[:p.index-1]
+}
+
+func (p *plyState) scoreCaptures(moveList *movegen.MoveList) {
+	buffer := p.orderBuffer(moveList.Count)
 
 	for i := range moveList.Count {
 		move := &moveList.Moves[i]

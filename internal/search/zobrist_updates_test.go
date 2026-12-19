@@ -24,6 +24,9 @@ var zobristTestFENs = []string{
 	"4k3/1P6/8/8/8/8/8/4K3 w - - 0 1",
 	"4k3/8/8/8/8/8/1p6/4K3 b - - 0 1",
 	"8/8/4k3/8/8/4K3/4P3/8 w - - 0 1",
+	// An en passant target without an adjacent capturer contributes no key.
+	"4k3/8/8/p7/8/8/8/4K3 w - a6 0 2",
+	"4k3/8/8/8/7P/8/8/4K3 b - h3 0 1",
 }
 
 const maxZobristPlies = 40

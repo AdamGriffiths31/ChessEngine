@@ -107,13 +107,6 @@ type Stats struct {
 	AllNodes int64 `json:"all_nodes"`
 }
 
-func (s *Stats) adoptCounters(counters Stats) {
-	counters.Depth, counters.Time = s.Depth, s.Time
-	counters.PrincipalVariation, counters.BookMoveUsed = s.PrincipalVariation, s.BookMoveUsed
-	counters.Iterations, counters.StopReason, counters.RootMoves = s.Iterations, s.StopReason, s.RootMoves
-	*s = counters
-}
-
 // EBF returns the effective branching factor: the mean ratio of nodes searched
 // by one iterative-deepening iteration to nodes searched by the one before it.
 // Iteration.Nodes is cumulative, so each iteration's own cost is the difference
@@ -136,40 +129,50 @@ func (s *Stats) EBF() float64 {
 		}
 		prevOwn = own
 	}
-	if count == 0 {
-		return 0
-	}
-	return sum / float64(count)
+	return ratio(sum, float64(count))
 }
 
-// TTHitRate returns the fraction of transposition table probes that were
-// hits (TTHits/TTProbes). Returns 0 if there were no probes.
-func (s *Stats) TTHitRate() float64 {
-	if s.TTProbes == 0 {
-		return 0
+// Upper bounds count as all-nodes. The TT cutoff metric counts exact
+// and lower bounds only, as in the existing move logs.
+func (s *Stats) recordTTCutoff(bound EntryType) {
+	switch bound {
+	case EntryExact:
+		s.TTCutoffs++
+		s.PVNodes++
+	case EntryLowerBound:
+		s.TTCutoffs++
+		s.CutNodes++
+	case EntryUpperBound:
+		s.AllNodes++
 	}
-	return float64(s.TTHits) / float64(s.TTProbes)
 }
 
-// OrderingQuality returns the fraction of beta cutoffs that occurred on the
-// first move tried (FirstMoveCutoffs/TotalCutoffs), a standard proxy for
-// move-ordering effectiveness. Returns 0 if there were no cutoffs.
-func (s *Stats) OrderingQuality() float64 {
-	if s.TotalCutoffs == 0 {
-		return 0
+func (s *Stats) recordMoveCutoff(moveNumber int) {
+	s.TotalCutoffs++
+	if moveNumber == 1 {
+		s.FirstMoveCutoffs++
 	}
-	return float64(s.FirstMoveCutoffs) / float64(s.TotalCutoffs)
+	if moveNumber-1 < len(s.CutoffsByMoveIndex) {
+		s.CutoffsByMoveIndex[moveNumber-1]++
+	}
+	s.CutNodes++
 }
 
-// NullMoveEfficiency returns the fraction of null move attempts that
-// produced a cutoff (NullCutoffs/NullMoves). Returns 0 if no null moves were
-// attempted.
-func (s *Stats) NullMoveEfficiency() float64 {
-	if s.NullMoves == 0 {
+func ratio[T int64 | uint64 | float64](part, total T) float64 {
+	if total == 0 {
 		return 0
 	}
-	return float64(s.NullCutoffs) / float64(s.NullMoves)
+	return float64(part) / float64(total)
 }
+
+// TTHitRate returns the fraction of probes that found an entry.
+func (s *Stats) TTHitRate() float64 { return ratio(s.TTHits, s.TTProbes) }
+
+// OrderingQuality returns the fraction of beta cutoffs on the first move.
+func (s *Stats) OrderingQuality() float64 { return ratio(s.FirstMoveCutoffs, s.TotalCutoffs) }
+
+// NullMoveEfficiency returns the fraction of null moves that caused a cutoff.
+func (s *Stats) NullMoveEfficiency() float64 { return ratio(s.NullCutoffs, s.NullMoves) }
 
 type iterationJSON struct {
 	Depth     int    `json:"depth"`
@@ -187,6 +190,15 @@ type rootMoveJSON struct {
 	ScoreCP int    `json:"score_cp"`
 }
 
+// logValues preserves order and encodes empty collections as [] even for nil input.
+func logValues[T, U any](items []T, convert func(T) U) []U {
+	out := make([]U, len(items))
+	for i, item := range items {
+		out[i] = convert(item)
+	}
+	return out
+}
+
 func nonZeroPrefix(arr []int64) []int64 {
 	n := len(arr)
 	for n > 0 && arr[n-1] == 0 {
@@ -199,33 +211,9 @@ func nonZeroPrefix(arr []int64) []int64 {
 // strings, durations are milliseconds, empty lists are [], and NodesByDepth
 // and CutoffsByMoveIndex drop their trailing zeros.
 func (s Stats) MarshalJSON() ([]byte, error) {
-	pv := make([]string, len(s.PrincipalVariation))
-	for i, m := range s.PrincipalVariation {
-		pv[i] = m.UCI()
-	}
-
-	iterations := make([]iterationJSON, len(s.Iterations))
-	for i, it := range s.Iterations {
-		iterations[i] = iterationJSON{
-			Depth:     it.Depth,
-			ScoreCP:   int(it.Score),
-			BestMove:  it.BestMove.UCI(),
-			Nodes:     it.Nodes,
-			ElapsedMS: it.Elapsed.Milliseconds(),
-
-			AspirationFailLows:  it.AspirationFailLows,
-			AspirationFailHighs: it.AspirationFailHighs,
-		}
-	}
-
-	rootMoves := make([]rootMoveJSON, len(s.RootMoves))
-	for i, rm := range s.RootMoves {
-		rootMoves[i] = rootMoveJSON{Move: rm.Move.UCI(), ScoreCP: int(rm.Score)}
-	}
-
 	type counters Stats
 	return json.Marshal(struct {
-		counters
+		*counters
 		TimeMS             int64           `json:"time_ms"`
 		PrincipalVariation []string        `json:"principal_variation"`
 		Iterations         []iterationJSON `json:"iterations"`
@@ -237,11 +225,19 @@ func (s Stats) MarshalJSON() ([]byte, error) {
 		OrderingQuality    float64         `json:"ordering_quality"`
 		NullMoveEfficiency float64         `json:"null_move_efficiency"`
 	}{
-		counters:           counters(s),
+		counters:           (*counters)(&s),
 		TimeMS:             s.Time.Milliseconds(),
-		PrincipalVariation: pv,
-		Iterations:         iterations,
-		RootMoves:          rootMoves,
+		PrincipalVariation: logValues(s.PrincipalVariation, board.Move.UCI),
+		Iterations: logValues(s.Iterations, func(it Iteration) iterationJSON {
+			return iterationJSON{
+				Depth: it.Depth, ScoreCP: int(it.Score), BestMove: it.BestMove.UCI(),
+				Nodes: it.Nodes, ElapsedMS: it.Elapsed.Milliseconds(),
+				AspirationFailLows: it.AspirationFailLows, AspirationFailHighs: it.AspirationFailHighs,
+			}
+		}),
+		RootMoves: logValues(s.RootMoves, func(r RootMove) rootMoveJSON {
+			return rootMoveJSON{Move: r.Move.UCI(), ScoreCP: int(r.Score)}
+		}),
 		CutoffsByMoveIndex: nonZeroPrefix(s.CutoffsByMoveIndex[:]),
 		NodesByDepth:       nonZeroPrefix(s.NodesByDepth[:]),
 		EBF:                s.EBF(),

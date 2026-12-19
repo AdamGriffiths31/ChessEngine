@@ -61,14 +61,12 @@ type TranspositionEntry struct {
 
 // TranspositionTable implements a hash table for storing search results
 type TranspositionTable struct {
-	table           []TranspositionEntry
-	mask            uint64
-	hits            uint64
-	misses          uint64
-	collisions      uint64
-	secondBucketUse uint64
-	totalStores     uint64
-	age             uint32
+	table                       []TranspositionEntry
+	mask                        uint64
+	hits, misses                uint64
+	collisions, secondBucketUse uint64
+	totalStores                 uint64
+	age                         uint32
 }
 
 // NewTranspositionTable creates a new transposition table with the given size in MB
@@ -91,12 +89,7 @@ func NewTranspositionTable(sizeMB int) *TranspositionTable {
 func (tt *TranspositionTable) Clear() {
 	clear(tt.table)
 
-	tt.hits = 0
-	tt.misses = 0
-	tt.collisions = 0
-	tt.secondBucketUse = 0
-	tt.totalStores = 0
-	tt.age = 0
+	*tt = TranspositionTable{table: tt.table, mask: tt.mask}
 }
 
 func packDepthAge(depth int, entryType EntryType, age uint32) uint8 {
@@ -113,72 +106,40 @@ func unpackDepthAge(depthAge uint8) (depth int, entryType EntryType, age uint32)
 	return
 }
 
+// The existing 32-bit slot has room for a byte per square, the promotion
+// piece and flags. As before, a promotion supersedes the capture flag.
+const (
+	captureFlag uint32 = 1 << (24 + iota)
+	enPassantFlag
+	castlingFlag
+)
+
 func packMove(move board.Move) uint32 {
-	from := uint32(move.From.Index())
-	to := uint32(move.To.Index())
-
-	packed := (from&0x3F)<<26 | (to&0x3F)<<20
-
+	packed := uint32(move.From.Index()) | uint32(move.To.Index())<<8 | uint32(move.Promotion)<<16
+	if move.HasPromotion() {
+		return packed
+	}
 	switch {
-	case move.Promotion != board.Empty:
-		packed |= 3 << 18
-
-		var promotionFlag uint32
-		switch move.Promotion {
-		case board.WhiteKnight, board.BlackKnight:
-			promotionFlag = 0
-		case board.WhiteBishop, board.BlackBishop:
-			promotionFlag = 1
-		case board.WhiteRook, board.BlackRook:
-			promotionFlag = 2
-		case board.WhiteQueen, board.BlackQueen:
-			promotionFlag = 3
-		}
-		packed |= promotionFlag << 16
 	case move.IsCastling:
-		packed |= 2 << 18
+		packed |= castlingFlag
 	case move.IsCapture:
-		packed |= 1 << 18
+		packed |= captureFlag
 		if move.IsEnPassant {
-			packed |= 1 << 16
+			packed |= enPassantFlag
 		}
 	}
-
 	return packed
 }
 
-var promotionPieces = [2][4]board.Piece{
-	{board.WhiteKnight, board.WhiteBishop, board.WhiteRook, board.WhiteQueen},
-	{board.BlackKnight, board.BlackBishop, board.BlackRook, board.BlackQueen},
-}
-
 func unpackMove(packed uint32) board.Move {
-	from := int((packed >> 26) & 0x3F)
-	to := int((packed >> 20) & 0x3F)
-	moveType := (packed >> 18) & 0x3
-	flags := (packed >> 16) & 0x3
-
-	move := board.Move{
-		From:      board.NewSquare(board.SquareToFileRank(from)),
-		To:        board.NewSquare(board.SquareToFileRank(to)),
-		Promotion: board.Empty,
+	return board.Move{
+		From:        board.NewSquare(board.SquareToFileRank(int(uint8(packed)))),
+		To:          board.NewSquare(board.SquareToFileRank(int(uint8(packed >> 8)))),
+		Promotion:   board.Piece(packed >> 16),
+		IsCapture:   packed&captureFlag != 0,
+		IsEnPassant: packed&enPassantFlag != 0,
+		IsCastling:  packed&castlingFlag != 0,
 	}
-
-	switch moveType {
-	case 1:
-		move.IsCapture = true
-		move.IsEnPassant = flags == 1
-	case 2:
-		move.IsCastling = true
-	case 3:
-		side := 0
-		if move.To.Rank == 0 {
-			side = 1
-		}
-		move.Promotion = promotionPieces[side][flags]
-	}
-
-	return move
 }
 
 // Store stores a position in the transposition table using two-bucket collision resolution.
@@ -283,31 +244,53 @@ func (tt *TranspositionTable) IncrementAge() {
 // TTStats aggregates all transposition table statistics: basic hit/miss
 // counters and two-bucket collision resolution stats.
 type TTStats struct {
-	Hits             uint64
-	Misses           uint64
-	Collisions       uint64
-	SecondBucketUse  uint64
-	HitRate          float64
-	SecondBucketRate float64
+	Hits, Misses                uint64
+	Collisions, SecondBucketUse uint64
+	HitRate                     float64
+	SecondBucketRate            float64
 }
 
 // Stats returns aggregated statistics about table usage: hit/miss counts and
 // two-bucket collision resolution.
 func (tt *TranspositionTable) Stats() TTStats {
-	var stats TTStats
-	stats.Hits = tt.hits
-	stats.Misses = tt.misses
-	stats.Collisions = tt.collisions
-
-	total := stats.Hits + stats.Misses
-	if total > 0 {
-		stats.HitRate = float64(stats.Hits) / float64(total) * 100
+	return TTStats{
+		Hits: tt.hits, Misses: tt.misses, Collisions: tt.collisions, SecondBucketUse: tt.secondBucketUse,
+		HitRate:          100 * ratio(tt.hits, tt.hits+tt.misses),
+		SecondBucketRate: 100 * ratio(tt.secondBucketUse, tt.totalStores),
 	}
+}
 
-	stats.SecondBucketUse = tt.secondBucketUse
-	if tt.totalStores > 0 {
-		stats.SecondBucketRate = float64(stats.SecondBucketUse) / float64(tt.totalStores) * 100
+func (entry *TranspositionEntry) applyBounds(ply int, alpha, beta eval.EvaluationScore) (eval.EvaluationScore, eval.EvaluationScore, eval.EvaluationScore, bool) {
+	ttScore := scoreFromTT(entry.Score, ply)
+	switch entry.GetType() {
+	case EntryExact:
+		return ttScore, alpha, beta, true
+	case EntryLowerBound:
+		if ttScore >= beta {
+			return ttScore, alpha, beta, true
+		}
+		alpha = max(alpha, ttScore)
+	case EntryUpperBound:
+		if ttScore <= alpha {
+			return ttScore, alpha, beta, true
+		}
+		beta = min(beta, ttScore)
 	}
+	return 0, alpha, beta, false
+}
 
-	return stats
+func (m *searchState) storeTT(hash uint64, depth, ply int, originalAlpha, beta, bestScore eval.EvaluationScore, move board.Move) {
+	if m.transpositionTable == nil || m.cancelled {
+		return
+	}
+	var entryType EntryType
+	switch {
+	case bestScore <= originalAlpha:
+		entryType = EntryUpperBound
+	case bestScore >= beta:
+		entryType = EntryLowerBound
+	default:
+		entryType = EntryExact
+	}
+	m.transpositionTable.Store(hash, depth, scoreToTT(bestScore, ply), entryType, move)
 }

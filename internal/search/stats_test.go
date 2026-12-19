@@ -13,34 +13,24 @@ import (
 )
 
 func TestTopRootMoves(t *testing.T) {
-	const unsearched = -eval.MateScore - 1
-	moves := &movegen.MoveList{
-		Moves: []board.Move{
-			{From: sq(0, 1), To: sq(0, 2)},
-			{From: sq(1, 1), To: sq(1, 2)},
-			{From: sq(2, 1), To: sq(2, 2)},
-			{From: sq(3, 1), To: sq(3, 2)},
-			{From: sq(4, 1), To: sq(4, 2)},
-		},
-		Count: 5,
+	candidate := func(file int, score eval.EvaluationScore, exact bool) rootCandidate {
+		move := board.Move{From: sq(file, 1), To: sq(file, 2)}
+		return rootCandidate{RootMove: RootMove{Move: move, Score: score}, exact: exact}
 	}
-	scores := []eval.EvaluationScore{50, 120, unsearched, 120, 10}
-	exact := []bool{true, true, false, true, false}
+	a, b := candidate(0, 50, true), candidate(1, 120, true)
+	c, d := candidate(2, -scoreInfinity, false), candidate(3, 120, true)
+	e, f := candidate(4, 10, false), candidate(5, eval.MateScore, false)
+	rs := rootSearch{moves: []rootCandidate{a, b, c, d, e, f}}
 
-	got := topRootMoves(moves, scores, exact, 3)
-
-	want := []RootMove{
-		{Move: moves.Moves[1], Score: 120},
-		{Move: moves.Moves[3], Score: 120},
-		{Move: moves.Moves[0], Score: 50},
+	got := rs.rankMoves(3)
+	if want := []rootCandidate{f, b, d, a, e, c}; !slices.Equal(rs.moves, want) {
+		t.Errorf("root order = %v, want %v", rs.moves, want)
 	}
-	if len(got) != len(want) {
-		t.Fatalf("got %d moves, want %d: %+v", len(got), len(want), got)
+	if want := []RootMove{b.RootMove, d.RootMove, a.RootMove}; !slices.Equal(got, want) {
+		t.Errorf("exact moves = %v, want %v", got, want)
 	}
-	for i := range want {
-		if got[i] != want[i] {
-			t.Errorf("rank %d = %+v, want %+v", i, got[i], want[i])
-		}
+	if limited := rs.rankMoves(1); !slices.Equal(limited, []RootMove{b.RootMove}) {
+		t.Errorf("top move = %v, want %v", limited, b.RootMove)
 	}
 }
 
@@ -80,9 +70,9 @@ func TestSearchStatsMarshalJSONFields(t *testing.T) {
 	}
 
 	zero := marshalStats(t, Stats{})
-	for _, key := range []string{"cutoffs_by_move_index", "nodes_by_depth", "principal_variation", "iterations"} {
+	for _, key := range []string{"cutoffs_by_move_index", "nodes_by_depth", "principal_variation", "iterations", "root_moves"} {
 		ints, ok := jsonInts(t, zero[key])
-		if key == "principal_variation" || key == "iterations" {
+		if key == "principal_variation" || key == "iterations" || key == "root_moves" {
 			if arr, isArr := zero[key].([]any); !isArr || len(arr) != 0 {
 				t.Errorf("%s = %v, want []", key, zero[key])
 			}
@@ -91,6 +81,38 @@ func TestSearchStatsMarshalJSONFields(t *testing.T) {
 		if !ok || len(ints) != 0 {
 			t.Errorf("%s = %v, want []", key, zero[key])
 		}
+	}
+}
+
+func TestLoggedSearchRates(t *testing.T) {
+	s := Stats{
+		TTProbes: 4, TTHits: 1, NullMoves: 5, NullCutoffs: 2,
+		Iterations: []Iteration{{Nodes: 10}, {Nodes: 10}, {Nodes: 40}, {Nodes: 100}},
+	}
+	s.recordMoveCutoff(1)
+	s.recordMoveCutoff(len(s.CutoffsByMoveIndex) + 1)
+	got, empty := marshalStats(t, s), marshalStats(t, Stats{})
+	for key, want := range map[string]float64{"ebf": 2.5, "tt_hit_rate": 0.25, "ordering_quality": 0.5, "null_move_efficiency": 0.4} {
+		if got[key] != want || empty[key] != float64(0) {
+			t.Errorf("%s = %v (empty %v), want %v (empty 0)", key, got[key], empty[key], want)
+		}
+	}
+}
+
+func TestTableStatsPercentagesAndReset(t *testing.T) {
+	tt := NewTranspositionTable(1)
+	// Probes sample every hash whose low byte is zero.
+	const hash = 256
+	tt.Store(hash, 1, 0, EntryExact, board.Move{})
+	tt.Store(hash+tt.mask+1, 1, 0, EntryExact, board.Move{})
+	tt.Probe(hash)
+	tt.Probe(2 * hash)
+	if got := tt.Stats(); got.HitRate != 50 || got.SecondBucketRate != 50 {
+		t.Errorf("expected both rates at 50%%, got %+v", got)
+	}
+	tt.Clear()
+	if got := tt.Stats(); got != (TTStats{}) {
+		t.Errorf("statistics after clear = %+v", got)
 	}
 }
 
