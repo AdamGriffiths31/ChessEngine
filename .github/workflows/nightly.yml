@@ -1,8 +1,8 @@
-name: Every 3 days
+name: Nightly
 
 on:
   schedule:
-    - cron: "0 6 */3 * *"
+    - cron: "0 6 * * *"
   workflow_dispatch:
 
 permissions:
@@ -14,8 +14,43 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  check-changes:
+    name: check-changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      should_run: ${{ steps.decide.outputs.should_run }}
+    steps:
+      - name: Decide whether tests should run
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          CURRENT_SHA: ${{ github.sha }}
+          CURRENT_RUN_ID: ${{ github.run_id }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "should_run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          previous_sha="$(gh api \
+            "repos/${REPOSITORY}/actions/workflows/nightly.yml/runs?branch=main&event=schedule&status=success&per_page=20" \
+            | jq -r --arg run_id "$CURRENT_RUN_ID" '[.workflow_runs[] | select((.id | tostring) != $run_id)][0].head_sha // empty')"
+          if [ -z "$previous_sha" ] || [ "$previous_sha" != "$CURRENT_SHA" ]; then
+            echo "should_run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "should_run=false" >> "$GITHUB_OUTPUT"
+          fi
+
   test:
     name: test (simd)
+    needs: check-changes
+    if: needs.check-changes.outputs.should_run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
