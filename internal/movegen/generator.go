@@ -3,18 +3,10 @@ package movegen
 
 import "github.com/AdamGriffiths31/ChessEngine/internal/board"
 
-// Generator generates chess moves using bitboard operations.
-type Generator struct{}
-
-// NewGenerator creates a new move generator.
-func NewGenerator() *Generator {
-	return &Generator{}
-}
-
 // GenerateAllMoves generates all legal moves for the given player.
 // Returns an empty list if board is nil.
-func (g *Generator) GenerateAllMoves(b *board.Board, player Player) *MoveList {
-	moveList := g.GeneratePseudoLegalMoves(b, player)
+func GenerateAllMoves(b *board.Board, player Player) *MoveList {
+	moveList := GeneratePseudoLegalMoves(b, player)
 	if b != nil {
 		filterLegalMovesInPlace(b, &sides[player], moveList)
 	}
@@ -24,7 +16,7 @@ func (g *Generator) GenerateAllMoves(b *board.Board, player Player) *MoveList {
 // GeneratePseudoLegalMoves generates pseudo-legal moves without king safety validation.
 // Callers must verify moves don't leave their own king in check before execution.
 // Returns an empty list if board is nil.
-func (g *Generator) GeneratePseudoLegalMoves(b *board.Board, player Player) *MoveList {
+func GeneratePseudoLegalMoves(b *board.Board, player Player) *MoveList {
 	moveList := GetMoveList()
 	if b == nil {
 		return moveList
@@ -45,7 +37,7 @@ func (g *Generator) GeneratePseudoLegalMoves(b *board.Board, player Player) *Mov
 
 // GenerateCaptures generates pseudo-legal captures and promotions only.
 // Returns an empty list if board is nil.
-func (g *Generator) GenerateCaptures(b *board.Board, player Player) *MoveList {
+func GenerateCaptures(b *board.Board, player Player) *MoveList {
 	moveList := GetMoveList()
 	if b == nil {
 		return moveList
@@ -92,7 +84,7 @@ func (g *Generator) GenerateCaptures(b *board.Board, player Player) *MoveList {
 // CheckEvasionMask returns the squares a non-king move must reach to answer a
 // check on the given player: the checker and the squares between it and the
 // king, or none on a double check. It returns every square when not in check.
-func (g *Generator) CheckEvasionMask(b *board.Board, player Player) board.Bitboard {
+func CheckEvasionMask(b *board.Board, player Player) board.Bitboard {
 	side := &sides[player]
 	kingSquare := b.GetPieceBitboard(side.king).LSB()
 	return checkEvasions(b.GetAttackersToSquare(kingSquare, side.enemy), kingSquare)
@@ -100,7 +92,7 @@ func (g *Generator) CheckEvasionMask(b *board.Board, player Player) board.Bitboa
 
 // IsKingInCheck checks if the king of the given player is currently in check.
 // Returns false if board is nil or king is not found.
-func (g *Generator) IsKingInCheck(b *board.Board, player Player) bool {
+func IsKingInCheck(b *board.Board, player Player) bool {
 	if b == nil {
 		return false
 	}

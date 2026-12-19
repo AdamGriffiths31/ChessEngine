@@ -93,16 +93,12 @@ func TestEvaluate_IncrementalUpdatesMatchAFreshEvaluator(t *testing.T) {
 	}
 	net := randomNetwork(4)
 	incremental := NewEvaluator(net)
-	gen := movegen.NewGenerator()
 	for seed, fen := range fens {
 		rng := rand.New(rand.NewPCG(uint64(seed), 7))
 		b := testutil.MustFromFEN(t, fen)
 		for ply := range 80 {
-			player := movegen.White
-			if b.GetSideToMove() == "b" {
-				player = movegen.Black
-			}
-			legal := gen.GenerateAllMoves(b, player)
+			player := movegen.SideToMove(b)
+			legal := movegen.GenerateAllMoves(b, player)
 			if legal.Count == 0 {
 				movegen.ReleaseMoveList(legal)
 				break

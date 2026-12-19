@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/AdamGriffiths31/ChessEngine/internal/eval"
+	"github.com/AdamGriffiths31/ChessEngine/internal/movegen"
 	"github.com/AdamGriffiths31/ChessEngine/internal/testutil"
 )
 
@@ -136,7 +137,7 @@ func TestFindBestMove_MateInN(t *testing.T) {
 			engine.SetTranspositionTableSize(mateTTSizeMB)
 
 			b := testutil.MustFromFEN(t, tc.fen)
-			player := playerFromSide(b.GetSideToMove())
+			player := movegen.SideToMove(b)
 
 			ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 			defer cancel()
@@ -154,7 +155,7 @@ func TestFindBestMove_MateInN(t *testing.T) {
 				t.Errorf("BestMove = %s, want %s (line: %s)", got, tc.wantMove, tc.line)
 			}
 
-			assertLegalMove(t, engine, b, player, result.BestMove)
+			assertLegalMove(t, b, player, result.BestMove)
 		})
 	}
 }

@@ -6,6 +6,9 @@ import (
 	"strings"
 )
 
+// StartFEN is the standard initial position.
+const StartFEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+
 // FromFEN creates a new board from FEN (Forsyth-Edwards Notation) string
 func FromFEN(fen string) (*Board, error) {
 	if fen == "" {
@@ -31,16 +34,13 @@ func FromFEN(fen string) (*Board, error) {
 			}
 
 			if char >= '1' && char <= '8' {
-				for range char - '0' {
-					if file >= 8 {
-						return nil, errors.New("invalid FEN: too many files in rank")
-					}
-					board.SetPiece(actualRank, file, Empty)
-					file++
+				file += int(char - '0')
+				if file > 8 {
+					return nil, errors.New("invalid FEN: too many files in rank")
 				}
 			} else {
 				piece := Piece(char)
-				if !isValidPiece(piece) {
+				if char > 0xFF || pieceIndexes[piece] < 0 {
 					return nil, errors.New("invalid FEN: invalid piece character")
 				}
 				board.SetPiece(actualRank, file, piece)
@@ -88,18 +88,4 @@ func FromFEN(fen string) (*Board, error) {
 	board.InitializeEvalScoresFromPosition()
 
 	return board, nil
-}
-
-func isValidPiece(piece Piece) bool {
-	validPieces := []Piece{
-		WhitePawn, WhiteRook, WhiteKnight, WhiteBishop, WhiteQueen, WhiteKing,
-		BlackPawn, BlackRook, BlackKnight, BlackBishop, BlackQueen, BlackKing,
-	}
-
-	for _, validPiece := range validPieces {
-		if piece == validPiece {
-			return true
-		}
-	}
-	return false
 }

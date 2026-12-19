@@ -33,7 +33,7 @@ func TestCalculateScore(t *testing.T) {
 		MaxDepth: 3,
 		MaxTime:  time.Second,
 	}
-	scorer := NewSTSScorerWithTTClear(engine, config, false, false)
+	scorer := NewSTSScorer(engine, config, false)
 
 	tests := []struct {
 		name          string
@@ -115,7 +115,7 @@ func TestCastlingMoveMatches(t *testing.T) {
 		MaxDepth: 3,
 		MaxTime:  time.Second,
 	}
-	scorer := NewSTSScorerWithTTClear(engine, config, false, false)
+	scorer := NewSTSScorer(engine, config, false)
 
 	tests := []struct {
 		name         string

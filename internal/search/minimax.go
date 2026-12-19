@@ -31,7 +31,6 @@ type State struct {
 // invoking FindBestMove.
 type MinimaxEngine struct {
 	evaluator          eval.Evaluator
-	generator          *movegen.Generator
 	transpositionTable *TranspositionTable
 	zobrist            *book.ZobristHash
 	historyTable       *HistoryTable
@@ -47,7 +46,6 @@ type MinimaxEngine struct {
 func NewMinimaxEngine() *MinimaxEngine {
 	engine := &MinimaxEngine{
 		evaluator:     nnue.NewDefaultEvaluator(),
-		generator:     movegen.NewGenerator(),
 		zobrist:       book.GetPolyglotHash(),
 		historyTable:  NewHistoryTable(),
 		seeCalculator: eval.NewSEECalculator(),
@@ -64,7 +62,7 @@ func (m *MinimaxEngine) tryMove(move board.Move, player movegen.Player) (undo bo
 		panic(fmt.Sprintf("search: movegen produced an unplayable move %+v (player=%v) at FEN %q: %v", move, player, b.ToFEN(), err))
 	}
 
-	if m.generator.IsKingInCheck(b, player) {
+	if movegen.IsKingInCheck(b, player) {
 		b.UnmakeMove(undo)
 		return undo, false
 	}

@@ -7,6 +7,7 @@ import (
 
 	"github.com/AdamGriffiths31/ChessEngine/internal/board"
 	"github.com/AdamGriffiths31/ChessEngine/internal/eval"
+	"github.com/AdamGriffiths31/ChessEngine/internal/movegen"
 	"github.com/AdamGriffiths31/ChessEngine/internal/testutil"
 )
 
@@ -16,7 +17,7 @@ func TestCancellationResponsiveness(t *testing.T) {
 	engine.SetTranspositionTableSize(64)
 
 	b := testutil.MustFromFEN(t, "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1")
-	player := playerFromSide(b.GetSideToMove())
+	player := movegen.SideToMove(b)
 
 	cfg := Config{MaxDepth: 99, MaxTime: 0}
 
@@ -31,7 +32,7 @@ func TestCancellationResponsiveness(t *testing.T) {
 		t.Fatalf("search did not honor cancellation promptly: elapsed=%v (budget 2s)", elapsed)
 	}
 
-	assertLegalMove(t, engine, b, player, result.BestMove)
+	assertLegalMove(t, b, player, result.BestMove)
 }
 
 type cancelAfterEvals struct {
@@ -59,7 +60,7 @@ func TestInterruptedIterationKeepsFinishedRootMove(t *testing.T) {
 		engine.SetEvaluator(&cancelAfterEvals{Evaluator: eval.NewEvaluator(), remaining: evals, cancel: cancel})
 
 		b := testutil.MustFromFEN(t, fen)
-		player := playerFromSide(b.GetSideToMove())
+		player := movegen.SideToMove(b)
 		result := engine.FindBestMove(ctx, b, player, Config{MaxDepth: 99})
 		cancel()
 
@@ -68,7 +69,7 @@ func TestInterruptedIterationKeepsFinishedRootMove(t *testing.T) {
 			continue
 		}
 		if result.Score >= eval.MateScore-MateDistanceThreshold {
-			assertLegalMove(t, engine, b, player, result.BestMove)
+			assertLegalMove(t, b, player, result.BestMove)
 			if pv := result.Stats.PrincipalVariation; len(pv) == 0 || pv[0] != result.BestMove {
 				t.Errorf("PV %v does not start with best move %s", pv, moveString(result.BestMove))
 			}

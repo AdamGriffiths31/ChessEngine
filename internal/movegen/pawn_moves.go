@@ -57,7 +57,7 @@ func generatePawnCaptures(b *board.Board, side *sideInfo, pawns, enemyPieces boa
 			toSquare, newCaptures := captures.PopLSB()
 			captures = newCaptures
 
-			capturedPiece := b.GetPieceOnSquare(toSquare)
+			capturedPiece := b.Mailbox[toSquare]
 
 			if toSquare/8 == side.promotionRank {
 				addPromotionMoves(moveList, fromSquare, toSquare, side, capturedPiece)

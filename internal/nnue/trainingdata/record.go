@@ -149,9 +149,7 @@ func (r *Record) Board() *board.Board {
 		square, rest = rest.PopLSB()
 		b.SetPiece(square/8, square%8, pieces[r.piece(k)])
 	}
-	if r.BlackToMove() {
-		b.SetSideToMove("b")
-	}
+	b.SetBlackToMove(r.BlackToMove())
 	return b
 }
 

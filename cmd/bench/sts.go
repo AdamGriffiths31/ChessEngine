@@ -84,41 +84,27 @@ func runSTS(args []string) error {
 		MaxDepth: *depth,
 		MaxTime:  time.Duration(*timeout) * time.Second,
 	}
-	scorer := epd.NewSTSScorerWithTTClear(engine, searchConfig, false, *clearTT)
+	scorer := epd.NewSTSScorer(engine, searchConfig, *clearTT)
 
 	fmt.Printf("\nRunning STS benchmark...\n")
 	fmt.Printf("------------------------\n")
 
-	startTime := time.Now()
-	var allResults []epd.STSResult
-	totalScore := 0
-	maxScore := 0
+	var positions []*epd.Position
 	for _, file := range files {
-		fmt.Printf("Processing %s...\n", filepath.Base(file))
-		positions, err := loadEPDPositions(file, *maxPositions)
+		filePositions, err := loadEPDPositions(file, *maxPositions)
 		if err != nil {
 			return err
 		}
-		suite := scorer.ScoreSuite(context.Background(), positions, filepath.Base(file), nil)
-		allResults = append(allResults, suite.Results...)
-		totalScore += suite.TotalScore
-		maxScore += suite.MaxScore
+		positions = append(positions, filePositions...)
 	}
-	totalTime := time.Since(startTime)
-	if len(allResults) == 0 {
+	if len(positions) == 0 {
 		return fmt.Errorf("no positions to test")
 	}
 
-	scorePercent := float64(totalScore) / float64(maxScore) * 100.0
-	combined := epd.STSSuiteResult{
-		SuiteName:     stsFileDescription(files),
-		Results:       allResults,
-		TotalScore:    totalScore,
-		MaxScore:      maxScore,
-		ScorePercent:  scorePercent,
-		PositionCount: len(allResults),
-	}
-	displayResults(combined, *verbose, totalTime)
+	startTime := time.Now()
+	suite := scorer.ScoreSuite(context.Background(), positions, stsFileDescription(files))
+	totalTime := time.Since(startTime)
+	displayResults(suite, *verbose, totalTime)
 
 	if *history == "" {
 		return nil
@@ -128,18 +114,18 @@ func runSTS(args []string) error {
 	if err != nil {
 		rootPath = "."
 	}
-	agg := bench.ComputeSTSAggregates(allResults, totalTime)
-	avgTime := totalTime / time.Duration(len(allResults))
+	agg := bench.ComputeSTSAggregates(suite.Results, totalTime)
+	avgTime := totalTime / time.Duration(suite.PositionCount)
 	summary := bench.STSSummaryRecord{
 		Timestamp:       time.Now().Format("2006-01-02 15:04"),
 		GitCommit:       bench.GitCommit(rootPath),
 		FileDescription: stsFileDescription(files),
-		PositionCount:   len(allResults),
-		TotalScore:      totalScore,
-		MaxScore:        maxScore,
-		ScorePercent:    scorePercent,
+		PositionCount:   suite.PositionCount,
+		TotalScore:      suite.TotalScore,
+		MaxScore:        suite.MaxScore,
+		ScorePercent:    suite.ScorePercent,
 		CorrectMoves:    agg.CorrectMoves,
-		STSRating:       bench.CalculateSTSRating(scorePercent),
+		STSRating:       bench.CalculateSTSRating(suite.ScorePercent),
 		Depth:           *depth,
 		TimeoutSeconds:  *timeout,
 		AvgTimeMS:       avgTime.Milliseconds(),

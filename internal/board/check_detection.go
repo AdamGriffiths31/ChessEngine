@@ -73,11 +73,12 @@ func isDiscoveredCheck(b *Board, fromSquare, toSquare, kingSquare int, movingPie
 	occupancy := b.AllPieces.ClearBit(fromSquare).SetBit(toSquare)
 	rooksQueens, bishopsQueens := sliders(b, IsWhitePiece(movingPiece))
 
-	if (onSameRank || onSameFile) && rookSliderAttacks(rooksQueens.ClearBit(fromSquare), kingSquare, occupancy) {
+	// Slider attacks are symmetric, so look outward from the king.
+	if (onSameRank || onSameFile) && GetRookAttacks(kingSquare, occupancy)&rooksQueens.ClearBit(fromSquare) != 0 {
 		return true
 	}
 
-	return (onSameDiagonal || onSameAntiDiag) && bishopSliderAttacks(bishopsQueens.ClearBit(fromSquare), kingSquare, occupancy)
+	return (onSameDiagonal || onSameAntiDiag) && GetBishopAttacks(kingSquare, occupancy)&bishopsQueens.ClearBit(fromSquare) != 0
 }
 
 func sliders(b *Board, white bool) (rooksQueens, bishopsQueens Bitboard) {
@@ -87,28 +88,4 @@ func sliders(b *Board, white bool) (rooksQueens, bishopsQueens Bitboard) {
 	}
 	queens := b.GetPieceBitboard(BlackQueen)
 	return b.GetPieceBitboard(BlackRook) | queens, b.GetPieceBitboard(BlackBishop) | queens
-}
-
-func rookSliderAttacks(attackers Bitboard, target int, occupancy Bitboard) bool {
-	for attackers != 0 {
-		attackerSq := attackers.LSB()
-		attackers = attackers.ClearBit(attackerSq)
-
-		if GetRookAttacks(attackerSq, occupancy).HasBit(target) {
-			return true
-		}
-	}
-	return false
-}
-
-func bishopSliderAttacks(attackers Bitboard, target int, occupancy Bitboard) bool {
-	for attackers != 0 {
-		attackerSq := attackers.LSB()
-		attackers = attackers.ClearBit(attackerSq)
-
-		if GetBishopAttacks(attackerSq, occupancy).HasBit(target) {
-			return true
-		}
-	}
-	return false
 }

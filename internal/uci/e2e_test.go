@@ -138,8 +138,7 @@ func assertBestMoveIsLegalAfterE2E4(t *testing.T, lines []string) {
 	if err := gameEngine.LoadFromFEN("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"); err != nil {
 		t.Fatalf("LoadFromFEN(startpos) failed: %v", err)
 	}
-	converter := NewMoveConverter()
-	e2e4, err := converter.FromUCI("e2e4", gameEngine.GetState().Board)
+	e2e4, err := FromUCI("e2e4", gameEngine.GetState().Board)
 	if err != nil {
 		t.Fatalf("converting e2e4 failed: %v", err)
 	}
@@ -148,8 +147,7 @@ func assertBestMoveIsLegalAfterE2E4(t *testing.T, lines []string) {
 	}
 
 	player := gameEngine.GetCurrentPlayer()
-	generator := movegen.NewGenerator()
-	legalMoves := generator.GenerateAllMoves(gameEngine.GetState().Board, player)
+	legalMoves := movegen.GenerateAllMoves(gameEngine.GetState().Board, player)
 	defer movegen.ReleaseMoveList(legalMoves)
 
 	found := false

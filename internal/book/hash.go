@@ -12,7 +12,13 @@ func init() {
 			polyglotZobrist.pieceKeys[square][piece] = random64Poly[piece*64+square]
 		}
 	}
-	copy(polyglotZobrist.castleKeys[:], random64Poly[768:])
+	for rights := range polyglotZobrist.castleKeys {
+		for bit := range 4 {
+			if rights&(1<<bit) != 0 {
+				polyglotZobrist.castleKeys[rights] ^= random64Poly[768+bit]
+			}
+		}
+	}
 	copy(polyglotZobrist.enPassantKeys[:], random64Poly[772:])
 	polyglotZobrist.sideKey = random64Poly[780]
 }
@@ -21,7 +27,7 @@ func init() {
 // Compatible with Polyglot opening book format
 type ZobristHash struct {
 	pieceKeys     [64][12]uint64
-	castleKeys    [4]uint64
+	castleKeys    [16]uint64
 	enPassantKeys [8]uint64
 	sideKey       uint64
 }
@@ -38,7 +44,7 @@ func (zh *ZobristHash) HashPosition(b *board.Board) uint64 {
 
 	for square, piece := range &b.Mailbox {
 		if piece != board.Empty {
-			hash ^= zh.pieceKeys[square][zh.GetPieceIndex(piece)]
+			hash ^= zh.GetPieceKey(piece, square)
 		}
 	}
 
@@ -49,76 +55,40 @@ func (zh *ZobristHash) HashPosition(b *board.Board) uint64 {
 		hash ^= zh.enPassantKeys[ep.File]
 	}
 
-	if b.GetSideToMove() == "w" {
+	if !b.BlackToMove() {
 		hash ^= zh.sideKey
 	}
 
 	return hash
 }
 
-// GetPieceIndex returns the piece index for zobrist hashing.
-// Official Polyglot order: BP(0), WP(1), BN(2), WN(3), BB(4), WB(5), BR(6), WR(7), BQ(8), WQ(9), BK(10), WK(11)
-func (zh *ZobristHash) GetPieceIndex(piece board.Piece) int {
-	switch piece {
-	case board.BlackPawn:
-		return 0
-	case board.WhitePawn:
-		return 1
-	case board.BlackKnight:
-		return 2
-	case board.WhiteKnight:
-		return 3
-	case board.BlackBishop:
-		return 4
-	case board.WhiteBishop:
-		return 5
-	case board.BlackRook:
-		return 6
-	case board.WhiteRook:
-		return 7
-	case board.BlackQueen:
-		return 8
-	case board.WhiteQueen:
-		return 9
-	case board.BlackKing:
-		return 10
-	case board.WhiteKing:
-		return 11
-	default:
-		return 0
+// polyglotPieceIndex maps a piece to its Polyglot key index, in the official
+// order BP WP BN WN BB WB BR WR BQ WQ BK WK.
+var polyglotPieceIndex = func() (index [256]uint8) {
+	for i, piece := range []board.Piece{
+		board.BlackPawn, board.WhitePawn, board.BlackKnight, board.WhiteKnight,
+		board.BlackBishop, board.WhiteBishop, board.BlackRook, board.WhiteRook,
+		board.BlackQueen, board.WhiteQueen, board.BlackKing, board.WhiteKing,
+	} {
+		index[piece] = uint8(i)
 	}
-}
+	return index
+}()
 
 // GetSideKey returns the zobrist key for side to move
 func (zh *ZobristHash) GetSideKey() uint64 {
 	return zh.sideKey
 }
 
-// GetPieceKey returns the zobrist key for a piece at a given square
-func (zh *ZobristHash) GetPieceKey(square int, pieceIndex int) uint64 {
-	return zh.pieceKeys[square][pieceIndex]
+// GetPieceKey returns the zobrist key for piece on square.
+func (zh *ZobristHash) GetPieceKey(piece board.Piece, square int) uint64 {
+	return zh.pieceKeys[square][polyglotPieceIndex[piece]]
 }
 
-// GetCastlingKey returns the combined zobrist key for a castling-rights
-// string: the XOR of the individual per-right keys, exactly as HashPosition
-// accumulates them (castleKeys[0]='K', [1]='Q', [2]='k', [3]='q'). XORing the
-// values for an old and a new rights string therefore yields the incremental
-// delta for the rights that changed. Returns 0 for no rights.
-func (zh *ZobristHash) GetCastlingKey(castlingRights string) uint64 {
-	var key uint64
-	for _, right := range castlingRights {
-		switch right {
-		case 'K':
-			key ^= zh.castleKeys[0]
-		case 'Q':
-			key ^= zh.castleKeys[1]
-		case 'k':
-			key ^= zh.castleKeys[2]
-		case 'q':
-			key ^= zh.castleKeys[3]
-		}
-	}
-	return key
+// GetCastlingKey returns the XOR of the Polyglot keys for each right in
+// rights, so GetCastlingKey(old^new) is the hash delta between two sets.
+func (zh *ZobristHash) GetCastlingKey(rights board.CastlingRights) uint64 {
+	return zh.castleKeys[rights&15]
 }
 
 // GetEnPassantKey returns the zobrist key for en passant file

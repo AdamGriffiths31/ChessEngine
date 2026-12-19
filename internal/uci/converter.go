@@ -6,16 +6,8 @@ import (
 	"github.com/AdamGriffiths31/ChessEngine/internal/board"
 )
 
-// MoveConverter handles conversion between internal Move representation and UCI notation.
-type MoveConverter struct{}
-
-// NewMoveConverter creates a new move converter.
-func NewMoveConverter() *MoveConverter {
-	return &MoveConverter{}
-}
-
 // FromUCI converts UCI notation to internal Move representation.
-func (mc *MoveConverter) FromUCI(uciMove string, b *board.Board) (board.Move, error) {
+func FromUCI(uciMove string, b *board.Board) (board.Move, error) {
 	if b == nil {
 		return board.Move{}, fmt.Errorf("board cannot be nil")
 	}
@@ -54,8 +46,8 @@ func (mc *MoveConverter) FromUCI(uciMove string, b *board.Board) (board.Move, er
 		move.Promotion = promotion
 	}
 
-	move.IsCastling = mc.isCastlingMove(move, piece)
-	move.IsEnPassant = mc.isEnPassantMove(move, piece, b)
+	move.IsCastling = isCastlingMove(move, piece)
+	move.IsEnPassant = isEnPassantMove(move, piece, b)
 
 	return move, nil
 }
@@ -107,7 +99,7 @@ func parsePromotionPiece(promotionChar byte, originalPiece board.Piece) board.Pi
 	}
 }
 
-func (mc *MoveConverter) isCastlingMove(move board.Move, piece board.Piece) bool {
+func isCastlingMove(move board.Move, piece board.Piece) bool {
 	if piece == board.WhiteKing || piece == board.BlackKing {
 		if abs(int(move.To.File-move.From.File)) == 2 && move.To.Rank == move.From.Rank {
 			return true
@@ -116,7 +108,7 @@ func (mc *MoveConverter) isCastlingMove(move board.Move, piece board.Piece) bool
 	return false
 }
 
-func (mc *MoveConverter) isEnPassantMove(move board.Move, piece board.Piece, b *board.Board) bool {
+func isEnPassantMove(move board.Move, piece board.Piece, b *board.Board) bool {
 	if b == nil {
 		return false
 	}

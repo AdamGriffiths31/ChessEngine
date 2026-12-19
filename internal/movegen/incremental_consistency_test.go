@@ -16,7 +16,6 @@ func TestIncrementalEvalConsistency(t *testing.T) {
 		"rnbqkbnr/pp1ppppp/8/2pP4/8/8/PPP1PPPP/RNBQKBNR w KQkq c6 0 3",
 	}
 
-	generator := NewGenerator()
 	rng := rand.New(rand.NewSource(20260703))
 
 	for _, fen := range startFENs {
@@ -25,13 +24,10 @@ func TestIncrementalEvalConsistency(t *testing.T) {
 			t.Fatalf("bad FEN %q: %v", fen, err)
 		}
 
-		player := White
-		if b.GetSideToMove() == "b" {
-			player = Black
-		}
+		player := SideToMove(b)
 
 		for ply := range 200 {
-			legal := generator.GenerateAllMoves(b, player)
+			legal := GenerateAllMoves(b, player)
 			if legal.Count == 0 {
 				ReleaseMoveList(legal)
 				break

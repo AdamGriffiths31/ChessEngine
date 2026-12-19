@@ -28,7 +28,7 @@ func (m *MinimaxEngine) quiescence(ctx context.Context, player movegen.Player, a
 		return score
 	}
 
-	return m.quiescenceBody(ctx, player, alpha, beta, ply, hash, m.generator.IsKingInCheck(b, player))
+	return m.quiescenceBody(ctx, player, alpha, beta, ply, hash, movegen.IsKingInCheck(b, player))
 }
 
 func (m *MinimaxEngine) quiescenceBody(ctx context.Context, player movegen.Player, alpha, beta evalpkg.EvaluationScore, ply int, hash uint64, inCheck bool) evalpkg.EvaluationScore {
@@ -45,9 +45,9 @@ func (m *MinimaxEngine) quiescenceBody(ctx context.Context, player movegen.Playe
 	evasions := allSquares
 
 	if inCheck {
-		movesToSearch = m.generator.GeneratePseudoLegalMoves(b, player)
+		movesToSearch = movegen.GeneratePseudoLegalMoves(b, player)
 		m.scoreMoves(b, movesToSearch, ply, board.Move{})
-		evasions = m.generator.CheckEvasionMask(b, player)
+		evasions = movegen.CheckEvasionMask(b, player)
 	} else {
 		standPat = sideRelative(m.evaluator.Evaluate(b), player)
 		if standPat >= beta {
@@ -56,7 +56,7 @@ func (m *MinimaxEngine) quiescenceBody(ctx context.Context, player movegen.Playe
 		alpha = max(alpha, standPat)
 		bestScore = standPat
 
-		movesToSearch = m.generator.GenerateCaptures(b, player)
+		movesToSearch = movegen.GenerateCaptures(b, player)
 		m.scoreCaptures(movesToSearch, ply)
 	}
 	defer movegen.ReleaseMoveList(movesToSearch)

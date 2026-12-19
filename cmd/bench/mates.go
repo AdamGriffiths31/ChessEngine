@@ -112,10 +112,7 @@ func searchMate(engine *search.MinimaxEngine, pos bench.MatePosition, config sea
 	if err != nil {
 		return mateResult{err: fmt.Errorf("mate suite FEN %q: %w", pos.FEN, err)}
 	}
-	player := movegen.White
-	if b.GetSideToMove() == "b" {
-		player = movegen.Black
-	}
+	player := movegen.SideToMove(b)
 	engine.ClearSearchState()
 	start := time.Now()
 	result := engine.FindBestMove(context.Background(), b, player, config)

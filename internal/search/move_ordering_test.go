@@ -12,7 +12,7 @@ func TestScoreMoves_HistoryBeatsMereAttack(t *testing.T) {
 	b := testutil.MustFromFEN(t, "7k/8/8/8/4r3/8/8/KN6 w - - 0 1")
 	m := NewMinimaxEngine()
 
-	moves := m.generator.GenerateAllMoves(b, movegen.White)
+	moves := movegen.GenerateAllMoves(b, movegen.White)
 	defer movegen.ReleaseMoveList(moves)
 
 	find := func(to board.Square) board.Move {

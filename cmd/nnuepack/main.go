@@ -68,11 +68,7 @@ func pack(w *trainingdata.Writer, path string) (written, skipped int, err error)
 	if err != nil {
 		return 0, 0, err
 	}
-	defer func() {
-		if cerr := f.Close(); cerr != nil && err == nil {
-			err = cerr
-		}
-	}()
+	defer func() { err = errors.Join(err, f.Close()) }()
 
 	skipped, err = trainingdata.ScanText(f, func(record *trainingdata.Record) error {
 		written++

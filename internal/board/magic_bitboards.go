@@ -1,28 +1,20 @@
 package board
 
-// MagicEntry represents a magic number entry for a square
-type MagicEntry struct {
-	Mask   Bitboard
-	Magic  uint64
-	Shift  int
-	Offset int
+type magicEntry struct {
+	mask   Bitboard
+	magic  uint64
+	shift  int
+	offset int
 }
 
 var (
-	// RookMagics contains magic entries for each square for rook moves
-	RookMagics [64]MagicEntry
-	// BishopMagics contains magic entries for each square for bishop moves
-	BishopMagics [64]MagicEntry
+	rookMagics, bishopMagics   [64]magicEntry
+	rookAttacks, bishopAttacks []Bitboard
+)
 
-	// RookAttacks is the pre-computed attack table for all rook positions
-	RookAttacks []Bitboard
-	// BishopAttacks is the pre-computed attack table for all bishop positions
-	BishopAttacks []Bitboard
-
-	// RookRelevantBits contains relevant occupancy bit counts for each square for rooks
-	RookRelevantBits [64]int
-	// BishopRelevantBits contains relevant occupancy bit counts for each square for bishops
-	BishopRelevantBits [64]int
+var (
+	rookDirections   = [4][2]int{{0, 1}, {0, -1}, {1, 0}, {-1, 0}}
+	bishopDirections = [4][2]int{{1, 1}, {-1, 1}, {1, -1}, {-1, -1}}
 )
 
 var rookMagicNumbers = [64]uint64{
@@ -64,126 +56,63 @@ var bishopMagicNumbers = [64]uint64{
 }
 
 func init() {
-	initializeRelevantOccupancy()
-	initializeRookMagics()
-	initializeBishopMagics()
+	rookAttacks = initMagics(&rookMagics, &rookMagicNumbers, &rookDirections)
+	bishopAttacks = initMagics(&bishopMagics, &bishopMagicNumbers, &bishopDirections)
 }
 
-func initializeRelevantOccupancy() {
-	for square := range 64 {
-		RookRelevantBits[square] = rookRelevantOccupancy(square).PopCount()
-		BishopRelevantBits[square] = bishopRelevantOccupancy(square).PopCount()
+// initMagics fills entries and returns the attack table they index.
+func initMagics(entries *[64]magicEntry, numbers *[64]uint64, dirs *[4][2]int) []Bitboard {
+	offset := 0
+	for square := range entries {
+		mask := relevantOccupancy(square, dirs)
+		bits := mask.PopCount()
+		entries[square] = magicEntry{mask: mask, magic: numbers[square], shift: 64 - bits, offset: offset}
+		offset += 1 << bits
 	}
+
+	table := make([]Bitboard, offset)
+	for square := range entries {
+		e := &entries[square]
+		for i := range 1 << (64 - e.shift) {
+			occupancy := indexToOccupancy(i, e.mask)
+			table[magicIndex(e, occupancy)] = rayAttacks(square, occupancy, dirs)
+		}
+	}
+	return table
 }
 
-func rookRelevantOccupancy(square int) Bitboard {
+func onBoard(file, rank int) bool {
+	return file >= 0 && file <= 7 && rank >= 0 && rank <= 7
+}
+
+// rayAttacks walks each direction from square, stopping after the first
+// occupied square.
+func rayAttacks(square int, occupancy Bitboard, dirs *[4][2]int) Bitboard {
+	var attacks Bitboard
+	file, rank := SquareToFileRank(square)
+	for _, d := range dirs {
+		for f, r := file+d[0], rank+d[1]; onBoard(f, r); f, r = f+d[0], r+d[1] {
+			target := FileRankToSquare(f, r)
+			attacks = attacks.SetBit(target)
+			if occupancy.HasBit(target) {
+				break
+			}
+		}
+	}
+	return attacks
+}
+
+// relevantOccupancy is every ray square that can block, which excludes the
+// board edge each ray ends on.
+func relevantOccupancy(square int, dirs *[4][2]int) Bitboard {
 	var mask Bitboard
 	file, rank := SquareToFileRank(square)
-
-	for f := file + 1; f <= 6; f++ {
-		mask = mask.SetBit(FileRankToSquare(f, rank))
+	for _, d := range dirs {
+		for f, r := file+d[0], rank+d[1]; onBoard(f+d[0], r+d[1]); f, r = f+d[0], r+d[1] {
+			mask = mask.SetBit(FileRankToSquare(f, r))
+		}
 	}
-	for f := file - 1; f >= 1; f-- {
-		mask = mask.SetBit(FileRankToSquare(f, rank))
-	}
-
-	for r := rank + 1; r <= 6; r++ {
-		mask = mask.SetBit(FileRankToSquare(file, r))
-	}
-	for r := rank - 1; r >= 1; r-- {
-		mask = mask.SetBit(FileRankToSquare(file, r))
-	}
-
 	return mask
-}
-
-func bishopRelevantOccupancy(square int) Bitboard {
-	var mask Bitboard
-	file, rank := SquareToFileRank(square)
-
-	for f, r := file+1, rank+1; f <= 6 && r <= 6; f, r = f+1, r+1 {
-		mask = mask.SetBit(FileRankToSquare(f, r))
-	}
-
-	for f, r := file-1, rank+1; f >= 1 && r <= 6; f, r = f-1, r+1 {
-		mask = mask.SetBit(FileRankToSquare(f, r))
-	}
-
-	for f, r := file+1, rank-1; f <= 6 && r >= 1; f, r = f+1, r-1 {
-		mask = mask.SetBit(FileRankToSquare(f, r))
-	}
-
-	for f, r := file-1, rank-1; f >= 1 && r >= 1; f, r = f-1, r-1 {
-		mask = mask.SetBit(FileRankToSquare(f, r))
-	}
-
-	return mask
-}
-
-func initializeRookMagics() {
-	offset := 0
-
-	for square := range 64 {
-		relevantOccupancy := rookRelevantOccupancy(square)
-		relevantBits := relevantOccupancy.PopCount()
-
-		RookMagics[square] = MagicEntry{
-			Mask:   relevantOccupancy,
-			Magic:  rookMagicNumbers[square],
-			Shift:  64 - relevantBits,
-			Offset: offset,
-		}
-
-		occupancyVariations := 1 << relevantBits
-		offset += occupancyVariations
-	}
-
-	RookAttacks = make([]Bitboard, offset)
-
-	for square := range 64 {
-		magic := RookMagics[square]
-		relevantBits := RookRelevantBits[square]
-		occupancyVariations := 1 << relevantBits
-
-		for i := range occupancyVariations {
-			occupancy := indexToOccupancy(i, magic.Mask)
-			magicIndex := (occupancy * Bitboard(magic.Magic)) >> magic.Shift
-			RookAttacks[magic.Offset+int(magicIndex)] = calculateRookAttacks(square, occupancy)
-		}
-	}
-}
-
-func initializeBishopMagics() {
-	offset := 0
-
-	for square := range 64 {
-		relevantOccupancy := bishopRelevantOccupancy(square)
-		relevantBits := relevantOccupancy.PopCount()
-
-		BishopMagics[square] = MagicEntry{
-			Mask:   relevantOccupancy,
-			Magic:  bishopMagicNumbers[square],
-			Shift:  64 - relevantBits,
-			Offset: offset,
-		}
-
-		occupancyVariations := 1 << relevantBits
-		offset += occupancyVariations
-	}
-
-	BishopAttacks = make([]Bitboard, offset)
-
-	for square := range 64 {
-		magic := BishopMagics[square]
-		relevantBits := BishopRelevantBits[square]
-		occupancyVariations := 1 << relevantBits
-
-		for i := range occupancyVariations {
-			occupancy := indexToOccupancy(i, magic.Mask)
-			magicIndex := (occupancy * Bitboard(magic.Magic)) >> magic.Shift
-			BishopAttacks[magic.Offset+int(magicIndex)] = calculateBishopAttacks(square, occupancy)
-		}
-	}
 }
 
 func indexToOccupancy(index int, mask Bitboard) Bitboard {
@@ -199,82 +128,8 @@ func indexToOccupancy(index int, mask Bitboard) Bitboard {
 	return occupancy
 }
 
-func calculateRookAttacks(square int, occupancy Bitboard) Bitboard {
-	var attacks Bitboard
-	file, rank := SquareToFileRank(square)
-
-	for r := rank + 1; r <= 7; r++ {
-		targetSquare := FileRankToSquare(file, r)
-		attacks = attacks.SetBit(targetSquare)
-		if occupancy.HasBit(targetSquare) {
-			break
-		}
-	}
-
-	for r := rank - 1; r >= 0; r-- {
-		targetSquare := FileRankToSquare(file, r)
-		attacks = attacks.SetBit(targetSquare)
-		if occupancy.HasBit(targetSquare) {
-			break
-		}
-	}
-
-	for f := file + 1; f <= 7; f++ {
-		targetSquare := FileRankToSquare(f, rank)
-		attacks = attacks.SetBit(targetSquare)
-		if occupancy.HasBit(targetSquare) {
-			break
-		}
-	}
-
-	for f := file - 1; f >= 0; f-- {
-		targetSquare := FileRankToSquare(f, rank)
-		attacks = attacks.SetBit(targetSquare)
-		if occupancy.HasBit(targetSquare) {
-			break
-		}
-	}
-
-	return attacks
-}
-
-func calculateBishopAttacks(square int, occupancy Bitboard) Bitboard {
-	var attacks Bitboard
-	file, rank := SquareToFileRank(square)
-
-	for f, r := file+1, rank+1; f <= 7 && r <= 7; f, r = f+1, r+1 {
-		targetSquare := FileRankToSquare(f, r)
-		attacks = attacks.SetBit(targetSquare)
-		if occupancy.HasBit(targetSquare) {
-			break
-		}
-	}
-
-	for f, r := file-1, rank+1; f >= 0 && r <= 7; f, r = f-1, r+1 {
-		targetSquare := FileRankToSquare(f, r)
-		attacks = attacks.SetBit(targetSquare)
-		if occupancy.HasBit(targetSquare) {
-			break
-		}
-	}
-
-	for f, r := file+1, rank-1; f <= 7 && r >= 0; f, r = f+1, r-1 {
-		targetSquare := FileRankToSquare(f, r)
-		attacks = attacks.SetBit(targetSquare)
-		if occupancy.HasBit(targetSquare) {
-			break
-		}
-	}
-
-	for f, r := file-1, rank-1; f >= 0 && r >= 0; f, r = f-1, r-1 {
-		targetSquare := FileRankToSquare(f, r)
-		attacks = attacks.SetBit(targetSquare)
-		if occupancy.HasBit(targetSquare) {
-			break
-		}
-	}
-
-	return attacks
+func magicIndex(e *magicEntry, occupancy Bitboard) int {
+	return e.offset + int(((occupancy&e.mask)*Bitboard(e.magic))>>e.shift)
 }
 
 // GetRookAttacks returns rook attacks for a given square and occupancy
@@ -282,11 +137,7 @@ func GetRookAttacks(square int, occupancy Bitboard) Bitboard {
 	if square < 0 || square > 63 {
 		return 0
 	}
-
-	magic := RookMagics[square]
-	relevantOccupancy := occupancy & magic.Mask
-	magicIndex := (relevantOccupancy * Bitboard(magic.Magic)) >> magic.Shift
-	return RookAttacks[magic.Offset+int(magicIndex)]
+	return rookAttacks[magicIndex(&rookMagics[square], occupancy)]
 }
 
 // GetBishopAttacks returns bishop attacks for a given square and occupancy
@@ -294,11 +145,7 @@ func GetBishopAttacks(square int, occupancy Bitboard) Bitboard {
 	if square < 0 || square > 63 {
 		return 0
 	}
-
-	magic := BishopMagics[square]
-	relevantOccupancy := occupancy & magic.Mask
-	magicIndex := (relevantOccupancy * Bitboard(magic.Magic)) >> magic.Shift
-	return BishopAttacks[magic.Offset+int(magicIndex)]
+	return bishopAttacks[magicIndex(&bishopMagics[square], occupancy)]
 }
 
 // GetQueenAttacks returns queen attacks for a given square and occupancy

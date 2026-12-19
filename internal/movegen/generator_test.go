@@ -55,9 +55,8 @@ func TestGenerateCapturesMatchesFilteredPseudoLegal(t *testing.T) {
 
 			for _, player := range []Player{White, Black} {
 				t.Run(fmt.Sprintf("%s_to_move", player.String()), func(t *testing.T) {
-					generator := NewGenerator()
 
-					allMoves := generator.GeneratePseudoLegalMoves(b, player)
+					allMoves := GeneratePseudoLegalMoves(b, player)
 					defer ReleaseMoveList(allMoves)
 
 					expected := make(map[string]bool)
@@ -68,7 +67,7 @@ func TestGenerateCapturesMatchesFilteredPseudoLegal(t *testing.T) {
 						}
 					}
 
-					captures := generator.GenerateCaptures(b, player)
+					captures := GenerateCaptures(b, player)
 					defer ReleaseMoveList(captures)
 
 					actual := make(map[string]bool)
@@ -135,10 +134,9 @@ func BenchmarkMoveGeneration(b *testing.B) {
 			if err != nil {
 				b.Fatal(err)
 			}
-			gen := NewGenerator()
 			b.ResetTimer()
 			for range b.N {
-				ReleaseMoveList(gen.GenerateAllMoves(bd, White))
+				ReleaseMoveList(GenerateAllMoves(bd, White))
 			}
 		})
 	}

@@ -1,47 +1,29 @@
 // Package values provides piece values and position evaluation tables for chess evaluation.
 package values
 
-// Piece type for use in this package (maps to board.Piece numeric values)
-type Piece int
-
-// Piece constants matching board.Piece values
-const (
-	WhitePawn   Piece = 'P'
-	WhiteRook   Piece = 'R'
-	WhiteKnight Piece = 'N'
-	WhiteBishop Piece = 'B'
-	WhiteQueen  Piece = 'Q'
-	WhiteKing   Piece = 'K'
-	BlackPawn   Piece = 'p'
-	BlackRook   Piece = 'r'
-	BlackKnight Piece = 'n'
-	BlackBishop Piece = 'b'
-	BlackQueen  Piece = 'q'
-	BlackKing   Piece = 'k'
-)
-
-// GetPieceValue returns the value of a piece in centipawns
-func GetPieceValue(piece Piece) int {
+// GetPieceValue returns the value of a piece, given as its FEN letter, in
+// centipawns. Black pieces score negative.
+func GetPieceValue(piece byte) int {
 	switch piece {
-	case WhitePawn:
+	case 'P':
 		return 100
-	case WhiteKnight:
+	case 'N':
 		return 320
-	case WhiteBishop:
+	case 'B':
 		return 330
-	case WhiteRook:
+	case 'R':
 		return 500
-	case WhiteQueen:
+	case 'Q':
 		return 900
-	case BlackPawn:
+	case 'p':
 		return -100
-	case BlackKnight:
+	case 'n':
 		return -320
-	case BlackBishop:
+	case 'b':
 		return -330
-	case BlackRook:
+	case 'r':
 		return -500
-	case BlackQueen:
+	case 'q':
 		return -900
 	default:
 		return 0
@@ -49,53 +31,53 @@ func GetPieceValue(piece Piece) int {
 }
 
 // GetPositionalBonus returns the middlegame PST bonus for a piece at a given position
-func GetPositionalBonus(piece Piece, rank, file int) int {
+func GetPositionalBonus(piece byte, rank, file int) int {
 	return positionalBonus(piece, rank, file, false)
 }
 
 // GetPositionalBonusEndgame returns the endgame PST bonus for a piece at a given position.
 // For pieces whose tables do not differ by phase this matches the middlegame value.
-func GetPositionalBonusEndgame(piece Piece, rank, file int) int {
+func GetPositionalBonusEndgame(piece byte, rank, file int) int {
 	return positionalBonus(piece, rank, file, true)
 }
 
-func positionalBonus(piece Piece, rank, file int, endgame bool) int {
+func positionalBonus(piece byte, rank, file int, endgame bool) int {
 	square := rank*8 + file
 	flipped := square ^ 56
 
 	switch piece {
-	case WhiteKnight:
+	case 'N':
 		return KnightTable[square]
-	case BlackKnight:
+	case 'n':
 		return -KnightTable[flipped]
-	case WhiteBishop:
+	case 'B':
 		return BishopTable[square]
-	case BlackBishop:
+	case 'b':
 		return -BishopTable[flipped]
-	case WhiteRook:
+	case 'R':
 		return RookTable[square]
-	case BlackRook:
+	case 'r':
 		return -RookTable[flipped]
-	case WhiteQueen:
+	case 'Q':
 		return QueenTable[square]
-	case BlackQueen:
+	case 'q':
 		return -QueenTable[flipped]
-	case WhitePawn:
+	case 'P':
 		if endgame {
 			return PawnTableEndgame[square]
 		}
 		return PawnTable[square]
-	case BlackPawn:
+	case 'p':
 		if endgame {
 			return -PawnTableEndgame[flipped]
 		}
 		return -PawnTable[flipped]
-	case WhiteKing:
+	case 'K':
 		if endgame {
 			return KingTableEndgame[square]
 		}
 		return KingTable[square]
-	case BlackKing:
+	case 'k':
 		if endgame {
 			return -KingTableEndgame[flipped]
 		}

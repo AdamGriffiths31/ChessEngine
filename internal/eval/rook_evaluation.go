@@ -36,12 +36,7 @@ func evaluateRooksForColor(b *board.Board, rooks, area board.Bitboard, forWhite 
 		score += evaluateRookConnection(rooks.MSB(), rooks.LSB())
 	}
 
-	whitePawns := b.GetPieceBitboard(board.WhitePawn)
-	blackPawns := b.GetPieceBitboard(board.BlackPawn)
-	ownPawns := blackPawns
-	if forWhite {
-		ownPawns = whitePawns
-	}
+	ownPawns, enemyPawns := sidePawns(b, forWhite)
 
 	for rooks != 0 {
 		square, remaining := rooks.PopLSB()
@@ -50,7 +45,7 @@ func evaluateRooksForColor(b *board.Board, rooks, area board.Bitboard, forWhite 
 		file := square % 8
 		rank := square / 8
 
-		score += evaluateFileControl(file, ownPawns, whitePawns|blackPawns)
+		score += evaluateFileControl(file, ownPawns, ownPawns|enemyPawns)
 
 		if relativeRank(rank, forWhite) == seventhRank {
 			score += RookOn7thBonus

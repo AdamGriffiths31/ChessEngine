@@ -30,16 +30,8 @@ type SearchParams struct {
 	Nodes     int64
 }
 
-// ProtocolHandler handles UCI protocol parsing and response formatting.
-type ProtocolHandler struct{}
-
-// NewProtocolHandler creates a new protocol handler.
-func NewProtocolHandler() *ProtocolHandler {
-	return &ProtocolHandler{}
-}
-
 // ParseCommand parses a UCI command string into a Command struct.
-func (ph *ProtocolHandler) ParseCommand(input string) Command {
+func ParseCommand(input string) Command {
 	parts := strings.Fields(strings.TrimSpace(input))
 	if len(parts) == 0 {
 		return Command{Name: "", Args: []string{}}
@@ -52,7 +44,7 @@ func (ph *ProtocolHandler) ParseCommand(input string) Command {
 }
 
 // ParsePosition parses a 'position' command.
-func (ph *ProtocolHandler) ParsePosition(args []string) (fen string, moves []string, err error) {
+func ParsePosition(args []string) (fen string, moves []string, err error) {
 	if len(args) == 0 {
 		return "", nil, fmt.Errorf("position command requires arguments")
 	}
@@ -78,71 +70,21 @@ func (ph *ProtocolHandler) ParsePosition(args []string) (fen string, moves []str
 	return fen, moves, nil
 }
 
-// ParseGo parses a 'go' command into SearchParams.
-//
-//nolint:gocyclo
-func (ph *ProtocolHandler) ParseGo(args []string) SearchParams {
+// ParseGo parses a 'go' command into SearchParams. A value that does not
+// parse is skipped, leaving its field at zero.
+func ParseGo(args []string) SearchParams {
 	params := SearchParams{}
 
 	for i := 0; i < len(args); i++ {
-		switch args[i] {
-		case "depth":
-			if i+1 < len(args) {
-				if depth, err := strconv.Atoi(args[i+1]); err == nil {
-					params.Depth = depth
-				}
-				i++
-			}
-		case "movetime":
-			if i+1 < len(args) {
-				if ms, err := strconv.Atoi(args[i+1]); err == nil {
-					params.MoveTime = time.Duration(ms) * time.Millisecond
-				}
-				i++
-			}
+		switch name := args[i]; name {
 		case "infinite":
 			params.Infinite = true
 		case "ponder":
 			params.Ponder = true
-		case "wtime":
+		case "depth", "movetime", "wtime", "btime", "winc", "binc", "movestogo", "nodes":
 			if i+1 < len(args) {
-				if ms, err := strconv.Atoi(args[i+1]); err == nil {
-					params.WTime = time.Duration(ms) * time.Millisecond
-				}
-				i++
-			}
-		case "btime":
-			if i+1 < len(args) {
-				if ms, err := strconv.Atoi(args[i+1]); err == nil {
-					params.BTime = time.Duration(ms) * time.Millisecond
-				}
-				i++
-			}
-		case "winc":
-			if i+1 < len(args) {
-				if ms, err := strconv.Atoi(args[i+1]); err == nil {
-					params.WInc = time.Duration(ms) * time.Millisecond
-				}
-				i++
-			}
-		case "binc":
-			if i+1 < len(args) {
-				if ms, err := strconv.Atoi(args[i+1]); err == nil {
-					params.BInc = time.Duration(ms) * time.Millisecond
-				}
-				i++
-			}
-		case "movestogo":
-			if i+1 < len(args) {
-				if moves, err := strconv.Atoi(args[i+1]); err == nil {
-					params.MovesToGo = moves
-				}
-				i++
-			}
-		case "nodes":
-			if i+1 < len(args) {
-				if nodes, err := strconv.ParseInt(args[i+1], 10, 64); err == nil {
-					params.Nodes = nodes
+				if n, err := strconv.ParseInt(args[i+1], 10, 64); err == nil {
+					params.set(name, n)
 				}
 				i++
 			}
@@ -152,13 +94,35 @@ func (ph *ProtocolHandler) ParseGo(args []string) SearchParams {
 	return params
 }
 
+func (p *SearchParams) set(name string, n int64) {
+	ms := time.Duration(n) * time.Millisecond
+	switch name {
+	case "depth":
+		p.Depth = int(n)
+	case "movetime":
+		p.MoveTime = ms
+	case "wtime":
+		p.WTime = ms
+	case "btime":
+		p.BTime = ms
+	case "winc":
+		p.WInc = ms
+	case "binc":
+		p.BInc = ms
+	case "movestogo":
+		p.MovesToGo = int(n)
+	case "nodes":
+		p.Nodes = n
+	}
+}
+
 // FormatReadyOK formats the readyok response.
-func (ph *ProtocolHandler) FormatReadyOK() string {
+func FormatReadyOK() string {
 	return "readyok"
 }
 
 // FormatBestMove formats the bestmove response. An empty ponder move is omitted.
-func (ph *ProtocolHandler) FormatBestMove(move, ponder string) string {
+func FormatBestMove(move, ponder string) string {
 	if ponder != "" {
 		return fmt.Sprintf("bestmove %s ponder %s", move, ponder)
 	}
@@ -174,7 +138,7 @@ func formatScore(score int) string {
 }
 
 // FormatInfo formats search info during thinking.
-func (ph *ProtocolHandler) FormatInfo(depth int, score int, nodes int64, time time.Duration, pv string) string {
+func FormatInfo(depth int, score int, nodes int64, time time.Duration, pv string) string {
 	timeMs := int(time.Milliseconds())
 	nps := int64(0)
 	if timeMs > 0 {
@@ -192,7 +156,7 @@ func (ph *ProtocolHandler) FormatInfo(depth int, score int, nodes int64, time ti
 }
 
 // ParseSetOption parses a setoption command.
-func (ph *ProtocolHandler) ParseSetOption(args []string) (name, value string, err error) {
+func ParseSetOption(args []string) (name, value string, err error) {
 	nameIndex := -1
 	valueIndex := -1
 

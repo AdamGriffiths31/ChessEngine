@@ -12,13 +12,6 @@ func sq(file, rank int) board.Square {
 	return board.NewSquare(file, rank)
 }
 
-func playerFromSide(side string) movegen.Player {
-	if side == "w" {
-		return movegen.White
-	}
-	return movegen.Black
-}
-
 func moveString(move board.Move) string {
 	s := move.From.String() + move.To.String()
 	if move.Promotion != board.Empty {
@@ -27,12 +20,12 @@ func moveString(move board.Move) string {
 	return s
 }
 
-func assertLegalMove(t *testing.T, engine *MinimaxEngine, b *board.Board, player movegen.Player, move board.Move) {
+func assertLegalMove(t *testing.T, b *board.Board, player movegen.Player, move board.Move) {
 	t.Helper()
 	if !move.IsValid() {
 		t.Fatalf("move %+v is not valid", move)
 	}
-	moves := engine.generator.GenerateAllMoves(b, player)
+	moves := movegen.GenerateAllMoves(b, player)
 	defer movegen.ReleaseMoveList(moves)
 	for i := range moves.Count {
 		if moves.Moves[i] == move {

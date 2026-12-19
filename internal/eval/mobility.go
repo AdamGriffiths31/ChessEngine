@@ -22,16 +22,13 @@ const (
 	QueenMobilityBase    = 32
 )
 
-func mobilityArea(b *board.Board, isWhite bool) board.Bitboard {
-	whitePawns := b.GetPieceBitboard(board.WhitePawn)
-	blackPawns := b.GetPieceBitboard(board.BlackPawn)
-
-	if isWhite {
-		enemyPawnAttacks := blackPawns.ShiftSouthEast() | blackPawns.ShiftSouthWest()
-		return ^(whitePawns | b.GetPieceBitboard(board.WhiteKing) | enemyPawnAttacks)
-	}
-	enemyPawnAttacks := whitePawns.ShiftNorthEast() | whitePawns.ShiftNorthWest()
-	return ^(blackPawns | b.GetPieceBitboard(board.BlackKing) | enemyPawnAttacks)
+// mobilityAreas returns each side's mobility area: squares not holding its
+// own pawns or king and not attacked by enemy pawns.
+func mobilityAreas(b *board.Board) (white, black board.Bitboard) {
+	whitePawns, blackPawns := sidePawns(b, true)
+	white = ^(whitePawns | b.GetPieceBitboard(board.WhiteKing) | blackPawns.ShiftSouthEast() | blackPawns.ShiftSouthWest())
+	black = ^(blackPawns | b.GetPieceBitboard(board.BlackKing) | whitePawns.ShiftNorthEast() | whitePawns.ShiftNorthWest())
+	return white, black
 }
 
 func mobilityScore(count, base, unit, neutral int) int {

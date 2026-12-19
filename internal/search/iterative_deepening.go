@@ -28,7 +28,7 @@ func (m *MinimaxEngine) runIterativeDeepening(ctx context.Context, b *board.Boar
 	m.searchState.board = b
 	m.searchState.config = config
 
-	pseudoMoves := m.generator.GeneratePseudoLegalMoves(b, player)
+	pseudoMoves := movegen.GeneratePseudoLegalMoves(b, player)
 	defer movegen.ReleaseMoveList(pseudoMoves)
 
 	m.orderMovesAtRoot(b, pseudoMoves, m.probeRootTTMove(b))
@@ -36,7 +36,7 @@ func (m *MinimaxEngine) runIterativeDeepening(ctx context.Context, b *board.Boar
 	firstLegal, hasLegal := m.firstLegalRootMove(pseudoMoves, player)
 	if !hasLegal {
 		score := eval.DrawScore
-		if m.generator.IsKingInCheck(b, player) {
+		if movegen.IsKingInCheck(b, player) {
 			score = -eval.MateScore
 		}
 		return Result{

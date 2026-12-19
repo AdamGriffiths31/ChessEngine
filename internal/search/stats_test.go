@@ -129,7 +129,7 @@ func TestFindBestMove_StatsAreNotCumulativeAcrossCalls(t *testing.T) {
 	cfg := Config{MaxDepth: 5}
 	search := func(engine *MinimaxEngine, fen string) Result {
 		b := testutil.MustFromFEN(t, fen)
-		return engine.FindBestMove(context.Background(), b, playerFromSide(b.GetSideToMove()), cfg)
+		return engine.FindBestMove(context.Background(), b, movegen.SideToMove(b), cfg)
 	}
 	newEngine := func() *MinimaxEngine {
 		engine := NewMinimaxEngine()

@@ -3,9 +3,7 @@ package board
 
 import "math/bits"
 
-// Bitboard represents a chess board using a 64-bit integer
-// Each bit corresponds to a square on the 8x8 chess board
-// Bit 0 = a1, Bit 1 = b1, ..., Bit 63 = h8
+// Bitboard is a set of squares: bit 0 is a1, bit 63 is h8.
 type Bitboard uint64
 
 // BitboardColor represents the color for bitboard operations
@@ -17,66 +15,18 @@ const (
 	BitboardBlack
 )
 
-// Square constants for easy reference
+// Squares named by castling and fianchetto code.
 const (
 	A1 = 0
-	B1 = 1
 	C1 = 2
 	D1 = 3
 	E1 = 4
 	F1 = 5
 	G1 = 6
 	H1 = 7
-	A2 = 8
 	B2 = 9
-	C2 = 10
-	D2 = 11
-	E2 = 12
-	F2 = 13
 	G2 = 14
-	H2 = 15
-	A3 = 16
-	B3 = 17
-	C3 = 18
-	D3 = 19
-	E3 = 20
-	F3 = 21
-	G3 = 22
-	H3 = 23
-	A4 = 24
-	B4 = 25
-	C4 = 26
-	D4 = 27
-	E4 = 28
-	F4 = 29
-	G4 = 30
-	H4 = 31
-	A5 = 32
-	B5 = 33
-	C5 = 34
-	D5 = 35
-	E5 = 36
-	F5 = 37
-	G5 = 38
-	H5 = 39
-	A6 = 40
-	B6 = 41
-	C6 = 42
-	D6 = 43
-	E6 = 44
-	F6 = 45
-	G6 = 46
-	H6 = 47
-	A7 = 48
-	B7 = 49
-	C7 = 50
-	D7 = 51
-	E7 = 52
-	F7 = 53
-	G7 = 54
-	H7 = 55
 	A8 = 56
-	B8 = 57
 	C8 = 58
 	D8 = 59
 	E8 = 60

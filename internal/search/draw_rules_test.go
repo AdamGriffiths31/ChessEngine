@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/AdamGriffiths31/ChessEngine/internal/movegen"
 	"github.com/AdamGriffiths31/ChessEngine/internal/testutil"
 )
 
@@ -12,7 +13,7 @@ func searchScore(t *testing.T, fen string, depth int) int {
 	engine := NewMinimaxEngine()
 	engine.SetTranspositionTableSize(16)
 	b := testutil.MustFromFEN(t, fen)
-	r := engine.FindBestMove(context.Background(), b, playerFromSide(b.GetSideToMove()), Config{MaxDepth: depth})
+	r := engine.FindBestMove(context.Background(), b, movegen.SideToMove(b), Config{MaxDepth: depth})
 	return int(r.Score)
 }
 

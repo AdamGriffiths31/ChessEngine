@@ -49,12 +49,7 @@ func evaluateBishopsSimple(b *board.Board, bishops, area board.Bitboard, isWhite
 
 	score := 0
 
-	var ownPawns board.Bitboard
-	if isWhite {
-		ownPawns = b.GetPieceBitboard(board.WhitePawn)
-	} else {
-		ownPawns = b.GetPieceBitboard(board.BlackPawn)
-	}
+	ownPawns, _ := sidePawns(b, isWhite)
 
 	for bishops != 0 {
 		square, remaining := bishops.PopLSB()
@@ -80,14 +75,11 @@ func evaluateBadBishop(bishopSquare int, ownPawns board.Bitboard) int {
 }
 
 func evaluateFianchetto(square int, isWhite bool) int {
-	if isWhite {
-		if square == board.B2 || square == board.G2 {
-			return FianchettoBishopBonus
-		}
-	} else {
-		if square == board.B7 || square == board.G7 {
-			return FianchettoBishopBonus
-		}
+	if !isWhite {
+		square ^= 56
+	}
+	if square == board.B2 || square == board.G2 {
+		return FianchettoBishopBonus
 	}
 	return 0
 }

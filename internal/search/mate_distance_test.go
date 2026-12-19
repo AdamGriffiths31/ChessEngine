@@ -20,12 +20,11 @@ func TestMateScoreMatchesPVLength(t *testing.T) {
 		"8/8/6k1/1R6/7K/8/4R3/8 w - - 0 1",
 		"7k/2K5/8/1R6/1Q6/8/8/8 w - - 0 1",
 	}
-	gen := movegen.NewGenerator()
 	for _, fen := range fens {
 		engine := NewMinimaxEngine()
 		engine.SetTranspositionTableSize(0)
 		b := testutil.MustFromFEN(t, fen)
-		player := playerFromSide(b.GetSideToMove())
+		player := movegen.SideToMove(b)
 		r := engine.FindBestMove(context.Background(), b, player, Config{MaxDepth: 8})
 
 		if r.Score < eval.MateScore-1000 {
@@ -44,8 +43,8 @@ func TestMateScoreMatchesPVLength(t *testing.T) {
 			p = oppositePlayer(p)
 			plies++
 		}
-		ml := gen.GenerateAllMoves(walk, p)
-		mated := ml.Count == 0 && gen.IsKingInCheck(walk, p)
+		ml := movegen.GenerateAllMoves(walk, p)
+		mated := ml.Count == 0 && movegen.IsKingInCheck(walk, p)
 		movegen.ReleaseMoveList(ml)
 		if !mated {
 			t.Errorf("%s: PV (%d plies) does not end in checkmate", fen, plies)
@@ -64,7 +63,7 @@ func TestMateDistancePruningStopsAtShortestMate(t *testing.T) {
 	engine := NewMinimaxEngine()
 	engine.SetTranspositionTableSize(64)
 	b := testutil.MustFromFEN(t, fen)
-	r := engine.FindBestMove(context.Background(), b, playerFromSide(b.GetSideToMove()), Config{MaxDepth: 8})
+	r := engine.FindBestMove(context.Background(), b, movegen.SideToMove(b), Config{MaxDepth: 8})
 
 	if want := eval.MateScore - 3; r.Score != want {
 		t.Errorf("score = %d, want %d (mate in 2)", r.Score, want)

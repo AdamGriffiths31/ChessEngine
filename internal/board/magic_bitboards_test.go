@@ -19,7 +19,7 @@ func TestSlidingPieceAttacksConsistency(t *testing.T) {
 
 		for _, occupancy := range occupancies {
 			magicRookAttacks := GetRookAttacks(square, occupancy)
-			calculatedRookAttacks := calculateRookAttacks(square, occupancy)
+			calculatedRookAttacks := rookRays(square, occupancy)
 
 			if magicRookAttacks != calculatedRookAttacks {
 				t.Errorf("Rook magic attacks don't match calculated attacks for square %s",
@@ -27,7 +27,7 @@ func TestSlidingPieceAttacksConsistency(t *testing.T) {
 			}
 
 			magicBishopAttacks := GetBishopAttacks(square, occupancy)
-			calculatedBishopAttacks := calculateBishopAttacks(square, occupancy)
+			calculatedBishopAttacks := bishopRays(square, occupancy)
 
 			if magicBishopAttacks != calculatedBishopAttacks {
 				t.Errorf("Bishop magic attacks don't match calculated attacks for square %s",
@@ -53,8 +53,8 @@ func TestRelevantOccupancyMasks(t *testing.T) {
 	}
 
 	for _, tc := range testCases {
-		rookMask := rookRelevantOccupancy(tc.square)
-		bishopMask := bishopRelevantOccupancy(tc.square)
+		rookMask := relevantOccupancy(tc.square, &rookDirections)
+		bishopMask := relevantOccupancy(tc.square, &bishopDirections)
 
 		if rookMask.PopCount() != tc.rookBits {
 			t.Errorf("Rook relevant occupancy for %s (%s) should have %d bits, got %d",
@@ -96,7 +96,7 @@ func BenchmarkCalculateRookAttacks(b *testing.B) {
 	occupancy := Bitboard(0x123456789ABCDEF0)
 	b.ResetTimer()
 	for range b.N {
-		_ = calculateRookAttacks(E4, occupancy)
+		_ = rookRays(E4, occupancy)
 	}
 }
 
@@ -104,6 +104,14 @@ func BenchmarkCalculateBishopAttacks(b *testing.B) {
 	occupancy := Bitboard(0x123456789ABCDEF0)
 	b.ResetTimer()
 	for range b.N {
-		_ = calculateBishopAttacks(E4, occupancy)
+		_ = bishopRays(E4, occupancy)
 	}
+}
+
+func rookRays(square int, occupancy Bitboard) Bitboard {
+	return rayAttacks(square, occupancy, &rookDirections)
+}
+
+func bishopRays(square int, occupancy Bitboard) Bitboard {
+	return rayAttacks(square, occupancy, &bishopDirections)
 }

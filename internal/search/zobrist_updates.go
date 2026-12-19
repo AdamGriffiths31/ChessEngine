@@ -14,8 +14,7 @@ func (m *MinimaxEngine) GetHashDelta(b *board.Board, move board.Move, oldState b
 	toSquare := move.To.Index()
 
 	if move.Piece != board.Empty {
-		pieceIndex := m.zobrist.GetPieceIndex(move.Piece)
-		hashDelta ^= m.zobrist.GetPieceKey(fromSquare, pieceIndex)
+		hashDelta ^= m.zobrist.GetPieceKey(move.Piece, fromSquare)
 	}
 
 	var destPiece board.Piece
@@ -25,18 +24,15 @@ func (m *MinimaxEngine) GetHashDelta(b *board.Board, move board.Move, oldState b
 		destPiece = move.Piece
 	}
 	if destPiece != board.Empty {
-		pieceIndex := m.zobrist.GetPieceIndex(destPiece)
-		hashDelta ^= m.zobrist.GetPieceKey(toSquare, pieceIndex)
+		hashDelta ^= m.zobrist.GetPieceKey(destPiece, toSquare)
 	}
 
 	if move.IsCapture && move.Captured != board.Empty {
-		capturedPieceIndex := m.zobrist.GetPieceIndex(move.Captured)
+		captureSquare := toSquare
 		if move.IsEnPassant {
-			captureSquare := move.EnPassantCapturedSquare().Index()
-			hashDelta ^= m.zobrist.GetPieceKey(captureSquare, capturedPieceIndex)
-		} else {
-			hashDelta ^= m.zobrist.GetPieceKey(toSquare, capturedPieceIndex)
+			captureSquare = move.EnPassantCapturedSquare().Index()
 		}
+		hashDelta ^= m.zobrist.GetPieceKey(move.Captured, captureSquare)
 	}
 
 	if move.IsCastling {
@@ -57,16 +53,10 @@ func (m *MinimaxEngine) GetHashDelta(b *board.Board, move board.Move, oldState b
 		} else {
 			rook = board.BlackRook
 		}
-		rookIndex := m.zobrist.GetPieceIndex(rook)
-		hashDelta ^= m.zobrist.GetPieceKey(rookFrom, rookIndex)
-		hashDelta ^= m.zobrist.GetPieceKey(rookTo, rookIndex)
+		hashDelta ^= m.zobrist.GetPieceKey(rook, rookFrom) ^ m.zobrist.GetPieceKey(rook, rookTo)
 	}
 
-	if oldState.CastlingRights != b.GetCastlingSet() {
-		oldRights := m.zobrist.GetCastlingKey(oldState.CastlingRights.String())
-		newRights := m.zobrist.GetCastlingKey(b.GetCastlingRights())
-		hashDelta ^= oldRights ^ newRights
-	}
+	hashDelta ^= m.zobrist.GetCastlingKey(oldState.CastlingRights ^ b.GetCastlingRights())
 
 	if oldState.HasEnPassant && hadAdjacentCapturingPawnBeforeMove(b, move, oldState.EnPassantSquare, oldState.BlackToMove) {
 		hashDelta ^= m.zobrist.GetEnPassantKey(oldState.EnPassantSquare.File)
@@ -79,12 +69,7 @@ func (m *MinimaxEngine) GetHashDelta(b *board.Board, move board.Move, oldState b
 	return hashDelta
 }
 
-// GetNullMoveDelta returns the hash delta for a null move from position b.
-// Called before MakeNullMove mutates anything: b still has the mover's
-// side-to-move and a live en-passant target. The delta flips the
-// side-to-move key and, if the EP target was actually hashed (a capturing
-// pawn existed - the non-perturbation rule), removes its file key, since the
-// null move clears that target.
+// GetNullMoveDelta implements board.HashUpdater.
 func (m *MinimaxEngine) GetNullMoveDelta(b *board.Board) uint64 {
 	delta := m.zobrist.GetSideKey()
 	if b.HasEnPassantCapturer() {

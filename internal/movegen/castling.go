@@ -5,7 +5,7 @@ import (
 )
 
 func generateCastlingMoves(b *board.Board, side *sideInfo, kingSquare int, moveList *MoveList) {
-	castlingRights := b.GetCastlingSet()
+	castlingRights := b.GetCastlingRights()
 	if castlingRights == 0 || kingSquare != side.kingStart {
 		return
 	}
