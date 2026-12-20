@@ -11,11 +11,10 @@ import (
 
 // State holds the current state of a chess game.
 type State struct {
-	Board     *board.Board
-	MoveCount int
-	GameOver  bool
-	Winner    movegen.Player
-	IsDraw    bool
+	Board    *board.Board
+	GameOver bool
+	Winner   movegen.Player
+	IsDraw   bool
 }
 
 // Engine manages the chess game state and move execution.
@@ -31,9 +30,8 @@ func startingPosition() (*State, uint64) {
 	}
 
 	return &State{
-		Board:     initialBoard,
-		MoveCount: 1,
-		GameOver:  false,
+		Board:    initialBoard,
+		GameOver: false,
 	}, book.GetPolyglotHash().HashPosition(initialBoard)
 }
 
@@ -75,7 +73,6 @@ func (e *Engine) MakeMove(move board.Move) error {
 		return fmt.Errorf("failed to make move %s%s: %w", move.From.String(), move.To.String(), err)
 	}
 
-	e.state.MoveCount = e.state.Board.GetFullMoveNumber()
 	e.updateGameOverState()
 	return nil
 }
@@ -146,8 +143,7 @@ func (e *Engine) LoadFromFEN(fen string) error {
 	}
 
 	e.state = &State{
-		Board:     newBoard,
-		MoveCount: newBoard.GetFullMoveNumber(),
+		Board: newBoard,
 	}
 	hash := book.GetPolyglotHash().HashPosition(newBoard)
 	e.hashHistory = []uint64{hash}
