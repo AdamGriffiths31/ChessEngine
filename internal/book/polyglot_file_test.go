@@ -12,8 +12,8 @@ import (
 )
 
 const (
-	startFEN       = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
-	performanceBin = "default.bin"
+	startFEN   = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+	defaultBin = "default.bin"
 )
 
 func startBoard(t testing.TB) *board.Board {
@@ -91,11 +91,8 @@ func TestPolyglotBook_LoadFromFile(t *testing.T) {
 	}
 
 	t.Run("real_book_has_entries", func(t *testing.T) {
-		if _, err := os.Stat(performanceBin); os.IsNotExist(err) {
-			t.Skipf("%s not found", performanceBin)
-		}
-		if got := len(loadBook(t, performanceBin).entries); got == 0 {
-			t.Error("performance.bin loaded with no entries")
+		if got := len(loadBook(t, defaultBin).entries); got == 0 {
+			t.Error("default.bin loaded with no entries")
 		}
 	})
 }
@@ -165,10 +162,7 @@ func TestPolyglotBook_LookupMoveFromFile(t *testing.T) {
 }
 
 func BenchmarkRealBookLookup(b *testing.B) {
-	if _, err := os.Stat(performanceBin); os.IsNotExist(err) {
-		b.Skipf("%s not found", performanceBin)
-	}
-	pb := loadBook(b, performanceBin)
+	pb := loadBook(b, defaultBin)
 	bd := startBoard(b)
 	hash := GetPolyglotHash().HashPosition(bd)
 

@@ -14,7 +14,6 @@ import (
 // STSResult represents the result of testing a single EPD position
 type STSResult struct {
 	Position      *Position
-	EngineMove    board.Move
 	EngineMoveStr string
 	Score         int // Points scored (0-10)
 	Result        search.Result
@@ -61,7 +60,6 @@ func (scorer *STSScorer) ScorePosition(ctx context.Context, position *Position) 
 
 	return STSResult{
 		Position:      position,
-		EngineMove:    searchResult.BestMove,
 		EngineMoveStr: engineMoveStr + "/" + algebraicMove,
 		Score:         score,
 		Result:        searchResult,

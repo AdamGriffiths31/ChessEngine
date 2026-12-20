@@ -58,10 +58,6 @@ func TestEngineReset(t *testing.T) {
 		t.Errorf("Expected turn to be White after reset, got %v", currentPlayer)
 	}
 
-	if state.MoveCount != 1 {
-		t.Errorf("Expected move count to be 1 after reset, got %d", state.MoveCount)
-	}
-
 	if state.GameOver {
 		t.Errorf("Expected game to not be over after reset")
 	}

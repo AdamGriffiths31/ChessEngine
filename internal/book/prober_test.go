@@ -1,7 +1,6 @@
 package book
 
 import (
-	"os"
 	"testing"
 
 	"github.com/AdamGriffiths31/ChessEngine/internal/board"
@@ -15,19 +14,14 @@ func TestProberProbe(t *testing.T) {
 		wantHit bool
 	}{
 		{"no book file", "", startFEN, false},
-		{"opening move found", performanceBin, startFEN, true},
+		{"opening move found", defaultBin, startFEN, true},
 		{"builtin book", Builtin, startFEN, true},
-		{"past the move limit", performanceBin, "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 11", false},
-		{"position not in the book", performanceBin, "8/8/8/4k3/8/8/4K3/8 w - - 0 1", false},
+		{"past the move limit", defaultBin, "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 11", false},
+		{"position not in the book", defaultBin, "8/8/8/4k3/8/8/4K3/8 w - - 0 1", false},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if tt.file != "" && tt.file != Builtin {
-				if _, err := os.Stat(tt.file); os.IsNotExist(err) {
-					t.Skipf("%s not found", tt.file)
-				}
-			}
 			b, err := board.FromFEN(tt.fen)
 			if err != nil {
 				t.Fatal(err)

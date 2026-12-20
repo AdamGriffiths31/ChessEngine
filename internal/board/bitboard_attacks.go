@@ -8,16 +8,7 @@ func (b *Board) colorBitboards(color BitboardColor) *[6]Bitboard {
 
 // IsSquareAttackedByColor checks if a square is attacked by pieces of a given color
 func (b *Board) IsSquareAttackedByColor(square int, color BitboardColor) bool {
-	if square < 0 || square > 63 {
-		return false
-	}
-
-	p := b.colorBitboards(color)
-	return GetPawnAttacks(square, OppositeBitboardColor(color))&p[WhitePawnIndex] != 0 ||
-		GetKnightAttacks(square)&p[WhiteKnightIndex] != 0 ||
-		GetBishopAttacks(square, b.AllPieces)&(p[WhiteBishopIndex]|p[WhiteQueenIndex]) != 0 ||
-		GetRookAttacks(square, b.AllPieces)&(p[WhiteRookIndex]|p[WhiteQueenIndex]) != 0 ||
-		GetKingAttacks(square)&p[WhiteKingIndex] != 0
+	return b.GetAttackersToSquare(square, color) != 0
 }
 
 // GetAttackersToSquare returns a bitboard of all pieces of the given color that attack the square
