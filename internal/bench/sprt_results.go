@@ -10,7 +10,6 @@ import (
 
 // SPRTResultsLogger logs SPRT run results to markdown and JSONL files.
 type SPRTResultsLogger struct {
-	rootPath string
 	mdFile   string
 	jsonFile string
 }
@@ -18,7 +17,6 @@ type SPRTResultsLogger struct {
 // NewSPRTResultsLogger creates a new SPRT results logger.
 func NewSPRTResultsLogger(rootPath string) *SPRTResultsLogger {
 	return &SPRTResultsLogger{
-		rootPath: rootPath,
 		mdFile:   filepath.Join(rootPath, "tools", "results", "sprt_history.md"),
 		jsonFile: filepath.Join(rootPath, "tools", "results", "sprt_results.jsonl"),
 	}

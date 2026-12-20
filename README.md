@@ -176,7 +176,7 @@ Elo. See [the running-sprt skill](.claude/skills/running-sprt/SKILL.md).
 
 ### Go benchmarks
 
-`make bench-save` runs the Go benchmark suite for `internal/movegen`, `internal/eval`, and `internal/search` with
+`make bench-save` runs the Go benchmark suite for `internal/movegen` and `internal/eval` with
 `-count 10` and saves the output to `tools/results/bench_<git-sha>.txt`. `make bench-compare OLD=<file> NEW=<file>`
 compares two saves with [benchstat](https://pkg.go.dev/golang.org/x/perf/cmd/benchstat).
 
@@ -191,7 +191,6 @@ compares two saves with [benchstat](https://pkg.go.dev/golang.org/x/perf/cmd/ben
 
 ### Performance testing
 
-- Benchmarks that compare search with and without transposition tables
 - CPU and memory profiling in pprof format
 - STS rating with an approximate Elo estimate
 - Node statistics, including NPS, effective branching factor, and transposition table hit rate

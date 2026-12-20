@@ -64,7 +64,7 @@ help:
 	@echo "  test-verbose  - Run tests with verbose output"
 	@echo "  test-short    - Run short tests only"
 	@echo "  bench         - Run Go benchmarks"
-	@echo "  bench-save    - Save movegen/eval/search benchmarks to tools/results/bench_<sha>.txt"
+	@echo "  bench-save    - Save movegen/eval benchmarks to tools/results/bench_<sha>.txt"
 	@echo "  bench-compare - Compare two bench-save results: OLD=<file> NEW=<file> (needs benchstat)"
 	@echo "  lint          - Run linters (golangci-lint)"
 	@echo "  fmt           - Format code"
@@ -155,8 +155,8 @@ bench: $(GOTMPDIR_DIR) $(GOCACHE_DIR)
 
 .PHONY: bench-save
 bench-save: $(TOOLS_DIR)/results $(GOTMPDIR_DIR) $(GOCACHE_DIR)
-	@echo "Running benchmark suite (movegen/eval/search, count=10) for commit $(GIT_SHA)..."
-	$(GO) test -bench . -benchmem -count 10 ./internal/movegen ./internal/eval ./internal/search > $(TOOLS_DIR)/results/bench_$(GIT_SHA).txt
+	@echo "Running benchmark suite (movegen/eval, count=10) for commit $(GIT_SHA)..."
+	$(GO) test -bench . -benchmem -count 10 ./internal/movegen ./internal/eval > $(TOOLS_DIR)/results/bench_$(GIT_SHA).txt
 	@echo "Saved to $(TOOLS_DIR)/results/bench_$(GIT_SHA).txt"
 
 .PHONY: bench-compare
@@ -228,7 +228,6 @@ check-deps:
 	@echo "Checking required dependencies..."
 	@command -v go >/dev/null 2>&1 || (echo "Go is not installed" && exit 1)
 	@command -v golangci-lint >/dev/null 2>&1 || echo "Warning: golangci-lint not found. Install with: GOTOOLCHAIN=go1.27.0 go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0"
-	@command -v zip >/dev/null 2>&1 || echo "Warning: zip not found (only needed for 'make dist'). On Git Bash/MSYS2: pacman -S zip"
 	@echo "Dependency check complete."
 
 .PHONY: check-golangci-lint
