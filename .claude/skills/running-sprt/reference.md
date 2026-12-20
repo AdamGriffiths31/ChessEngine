@@ -44,7 +44,7 @@ SPRT verdict: inconclusive (games cap reached) (llr=0.83, bounds=[-2.94, 2.94], 
 
 ## History files
 
-Every run appends to `tools/results/sprt_history.md` (tracked) and `tools/results/sprt_results.jsonl`. If `git status` shows the JSONL file as changed, restore it along with the history file. Never hand-edit older entries.
+Every run appends to `tools/results/sprt_history.md` (tracked) and `tools/results/sprt_results.jsonl`. Never hand-edit older entries.
 
 ## Opening book
 
