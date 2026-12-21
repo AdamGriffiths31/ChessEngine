@@ -1,4 +1,4 @@
-// Package uci provides Universal Chess Interface protocol implementation.
+// Package uci speaks the Universal Chess Interface.
 package uci
 
 import (
@@ -7,16 +7,17 @@ import (
 	"strings"
 	"time"
 
+	"github.com/AdamGriffiths31/ChessEngine/internal/board"
 	"github.com/AdamGriffiths31/ChessEngine/internal/search"
 )
 
-// Command represents a UCI command.
+// Command is one UCI line split into a name and its arguments.
 type Command struct {
 	Name string
 	Args []string
 }
 
-// SearchParams represents parameters for the 'go' command.
+// SearchParams is the parsed form of a go command.
 type SearchParams struct {
 	Depth     int
 	MoveTime  time.Duration
@@ -30,7 +31,7 @@ type SearchParams struct {
 	Nodes     int64
 }
 
-// ParseCommand parses a UCI command string into a Command struct.
+// ParseCommand splits a UCI line into its name and arguments.
 func ParseCommand(input string) Command {
 	parts := strings.Fields(strings.TrimSpace(input))
 	if len(parts) == 0 {
@@ -43,7 +44,7 @@ func ParseCommand(input string) Command {
 	}
 }
 
-// ParsePosition parses a 'position' command.
+// ParsePosition reads a position command into a FEN and the moves that follow it.
 func ParsePosition(args []string) (fen string, moves []string, err error) {
 	if len(args) == 0 {
 		return "", nil, fmt.Errorf("position command requires arguments")
@@ -51,7 +52,7 @@ func ParsePosition(args []string) (fen string, moves []string, err error) {
 
 	switch args[0] {
 	case "startpos":
-		fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+		fen = board.StartFEN
 		args = args[1:]
 	case "fen":
 		if len(args) < 7 {
@@ -70,8 +71,7 @@ func ParsePosition(args []string) (fen string, moves []string, err error) {
 	return fen, moves, nil
 }
 
-// ParseGo parses a 'go' command into SearchParams. A value that does not
-// parse is skipped, leaving its field at zero.
+// ParseGo reads a go command. A value that does not parse is left at zero.
 func ParseGo(args []string) SearchParams {
 	params := SearchParams{}
 
@@ -116,12 +116,7 @@ func (p *SearchParams) set(name string, n int64) {
 	}
 }
 
-// FormatReadyOK formats the readyok response.
-func FormatReadyOK() string {
-	return "readyok"
-}
-
-// FormatBestMove formats the bestmove response. An empty ponder move is omitted.
+// FormatBestMove formats a bestmove line. An empty ponder move is omitted.
 func FormatBestMove(move, ponder string) string {
 	if ponder != "" {
 		return fmt.Sprintf("bestmove %s ponder %s", move, ponder)
@@ -129,7 +124,6 @@ func FormatBestMove(move, ponder string) string {
 	return fmt.Sprintf("bestmove %s", move)
 }
 
-// formatScore renders a search score as a UCI score field.
 func formatScore(score int) string {
 	if moves, ok := search.MateMoves(score); ok {
 		return fmt.Sprintf("mate %d", moves)
@@ -137,9 +131,9 @@ func formatScore(score int) string {
 	return fmt.Sprintf("cp %d", score)
 }
 
-// FormatInfo formats search info during thinking.
-func FormatInfo(depth int, score int, nodes int64, time time.Duration, pv string) string {
-	timeMs := int(time.Milliseconds())
+// FormatInfo formats one info line from a finished search.
+func FormatInfo(depth int, score int, nodes int64, elapsed time.Duration, pv string) string {
+	timeMs := int(elapsed.Milliseconds())
 	nps := int64(0)
 	if timeMs > 0 {
 		nps = (nodes * 1000) / int64(timeMs)
@@ -155,7 +149,7 @@ func FormatInfo(depth int, score int, nodes int64, time time.Duration, pv string
 	return info
 }
 
-// ParseSetOption parses a setoption command.
+// ParseSetOption reads a setoption command.
 func ParseSetOption(args []string) (name, value string, err error) {
 	nameIndex := -1
 	valueIndex := -1

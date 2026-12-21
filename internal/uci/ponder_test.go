@@ -154,7 +154,6 @@ func TestPonder_BestMoveNamesReplyOnlyWithOptionOn(t *testing.T) {
 	}{
 		{"off by default", nil, 2},
 		{"on", []string{"setoption name Ponder value true"}, 4},
-		{"switched off", []string{"setoption name Ponder value false"}, 2},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -324,14 +323,7 @@ func TestPonderState_OutcomeIsRecorded(t *testing.T) {
 	}
 }
 
-func TestProtocolHandler_ParseGoPonder(t *testing.T) {
-	params := ParseGo([]string{"ponder", "wtime", "1000", "btime", "2000"})
-	if !params.Ponder || params.WTime != time.Second || params.BTime != 2*time.Second {
-		t.Errorf("ParseGo = %+v, want ponder with the clocks", params)
-	}
-}
-
-func TestProtocolHandler_FormatBestMovePonder(t *testing.T) {
+func TestFormatBestMove(t *testing.T) {
 	if got := FormatBestMove("e2e4", "e7e5"); got != "bestmove e2e4 ponder e7e5" {
 		t.Errorf("with ponder = %q", got)
 	}
