@@ -39,12 +39,11 @@ const (
 // Record is one packed training position.
 type Record [RecordSize]byte
 
-var pieces = func() (pieces [12]board.Piece) {
-	for _, c := range "PNBRQKpnbrqk" {
-		pieces[board.PieceToBitboardIndex(board.Piece(c))] = board.Piece(c)
-	}
-	return pieces
-}()
+// pieces is indexed by the board's bitboard piece index.
+var pieces = [12]board.Piece{
+	board.WhitePawn, board.WhiteRook, board.WhiteKnight, board.WhiteBishop, board.WhiteQueen, board.WhiteKing,
+	board.BlackPawn, board.BlackRook, board.BlackKnight, board.BlackBishop, board.BlackQueen, board.BlackKing,
+}
 
 // FormatLine returns the datagen text line for a position, newline included:
 // the FEN, the search score from White's side and one of the Result values.
@@ -83,6 +82,9 @@ func parseLine(line string) (Record, error) {
 
 	binary.LittleEndian.PutUint16(r[scoreOffset:], uint16(int16(max(math.MinInt16, min(math.MaxInt16, score)))))
 	r[resultOffset] = result
+	if fields[1] != "w" && fields[1] != "b" {
+		return r, fmt.Errorf("side to move %q is not w or b", fields[1])
+	}
 	if fields[1] == "b" {
 		r[sideOffset] = 1
 	}
@@ -150,6 +152,7 @@ func (r *Record) Board() *board.Board {
 		b.SetPiece(square/8, square%8, pieces[r.piece(k)])
 	}
 	b.SetBlackToMove(r.BlackToMove())
+	b.SetCastlingRights(0)
 	return b
 }
 
