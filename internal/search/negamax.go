@@ -15,6 +15,7 @@ type nodeInfo struct {
 	alpha, beta        eval.EvaluationScore
 	stmEval            eval.EvaluationScore
 	lmpLimit           int
+	corrKeys           correctionKeys
 	collectPV, inCheck bool
 }
 
@@ -92,7 +93,7 @@ func (m *searchState) negamax(player movegen.Player, depth int, alpha, beta eval
 		lmpLimit: 3 + depth*depth,
 	}
 	if !inCheck {
-		n.stmEval = sideRelative(m.evaluator.Evaluate(b), player)
+		m.setStaticEval(&n)
 	}
 	if m.updateImproving(&n) {
 		n.lmpLimit *= 2
@@ -197,6 +198,7 @@ func (m *searchState) searchMoves(n *nodeInfo, ttMove board.Move) eval.Evaluatio
 				m.storePV(n.ply, move)
 			}
 			if alpha >= n.beta {
+				m.learnCorrection(n, bestScore, move)
 				m.recordCutoff(n, move, searched, bestScore, picker.earlierMoves())
 				return n.beta
 			}
@@ -218,6 +220,7 @@ func (m *searchState) finishMoves(n *nodeInfo, searched int, bestScore eval.Eval
 		} else {
 			m.stats.AllNodes++
 		}
+		m.learnCorrection(n, bestScore, bestMove)
 	}
 	m.storeTT(n.hash, n.depth, n.ply, n.alpha, n.beta, bestScore, bestMove)
 	return bestScore

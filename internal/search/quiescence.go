@@ -41,7 +41,7 @@ func (m *searchState) quiescenceBody(player movegen.Player, alpha, beta eval.Eva
 
 	n := nodeInfo{player: player, ply: ply, alpha: alpha, beta: beta, hash: hash, inCheck: inCheck}
 	if !inCheck {
-		n.stmEval = sideRelative(m.evaluator.Evaluate(b), player)
+		m.setStaticEval(&n)
 		if n.stmEval >= beta {
 			return beta
 		}

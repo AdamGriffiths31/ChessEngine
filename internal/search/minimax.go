@@ -35,6 +35,7 @@ type MinimaxEngine struct {
 	zobrist            *book.ZobristHash
 	historyTable       *HistoryTable
 	seeCalculator      *eval.SEECalculator
+	corrections        correctionHistory
 	searchStack
 	zobristHistory [MaxGamePly]uint64
 }
@@ -126,4 +127,5 @@ func (m *MinimaxEngine) ClearSearchState() {
 		m.transpositionTable.Clear()
 	}
 	m.historyTable.Clear()
+	m.corrections.clear()
 }
