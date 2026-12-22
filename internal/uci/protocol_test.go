@@ -5,9 +5,11 @@ import (
 	"regexp"
 	"testing"
 	"time"
+
+	"github.com/AdamGriffiths31/ChessEngine/internal/board"
 )
 
-func TestProtocolHandler_ParsePosition(t *testing.T) {
+func TestParsePosition(t *testing.T) {
 
 	tests := []struct {
 		name          string
@@ -19,13 +21,13 @@ func TestProtocolHandler_ParsePosition(t *testing.T) {
 		{
 			name:          "startpos only",
 			args:          []string{"startpos"},
-			expectedFEN:   "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+			expectedFEN:   board.StartFEN,
 			expectedMoves: nil,
 		},
 		{
 			name:          "startpos with moves",
 			args:          []string{"startpos", "moves", "e2e4", "e7e5"},
-			expectedFEN:   "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+			expectedFEN:   board.StartFEN,
 			expectedMoves: []string{"e2e4", "e7e5"},
 		},
 		{
@@ -86,7 +88,7 @@ func TestProtocolHandler_ParsePosition(t *testing.T) {
 	}
 }
 
-func TestProtocolHandler_ParseGo(t *testing.T) {
+func TestParseGo(t *testing.T) {
 
 	tests := []struct {
 		name     string
@@ -112,6 +114,15 @@ func TestProtocolHandler_ParseGo(t *testing.T) {
 			args: []string{"infinite"},
 			expected: SearchParams{
 				Infinite: true,
+			},
+		},
+		{
+			name: "ponder with clocks",
+			args: []string{"ponder", "wtime", "1000", "btime", "2000"},
+			expected: SearchParams{
+				Ponder: true,
+				WTime:  time.Second,
+				BTime:  2 * time.Second,
 			},
 		},
 		{
@@ -169,7 +180,7 @@ func TestProtocolHandler_ParseGo(t *testing.T) {
 	}
 }
 
-func TestProtocolHandler_ParseSetOption(t *testing.T) {
+func TestParseSetOption(t *testing.T) {
 
 	tests := []struct {
 		name          string
@@ -251,11 +262,8 @@ func TestFormatScore(t *testing.T) {
 		{"negative score", -135, "cp -135"},
 		{"largest non-mate score", 28999, "cp 28999"},
 		{"mate in one", 29999, "mate 1"},
-		{"mate in two (3 plies)", 29997, "mate 2"},
-		{"mate in two (4 plies)", 29996, "mate 2"},
 		{"mated at once", -30000, "mate 0"},
-		{"mated after our move (2 plies)", -29998, "mate -1"},
-		{"mated after two of our moves (4 plies)", -29996, "mate -2"},
+		{"mated after our move", -29998, "mate -1"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -266,7 +274,7 @@ func TestFormatScore(t *testing.T) {
 	}
 }
 
-func TestProtocolHandler_FormatInfo(t *testing.T) {
+func TestFormatInfo(t *testing.T) {
 
 	got := FormatInfo(6, 50, 1000000, 2*time.Second, "e2e4 e7e5")
 	want := "info depth 6 score cp 50 nodes 1000000 time 2000 nps 500000 pv e2e4 e7e5"

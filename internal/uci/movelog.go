@@ -9,25 +9,18 @@ import (
 	"github.com/AdamGriffiths31/ChessEngine/internal/search"
 )
 
-// Book outcomes reported in the "book" group of a move record.
+// Book outcomes recorded for one move.
 const (
-	// BookHit means the move was played from the opening book.
-	BookHit = "hit"
-	// BookNotConfigured means no book file is set, so the book was not consulted.
+	BookHit           = "hit"
 	BookNotConfigured = "not_configured"
-	// BookNoEntry means the book was consulted and had no move for the position.
-	BookNoEntry = "no_entry"
-	// BookLeft means the book had no move for a position that followed a book move.
-	BookLeft = "left_book"
+	BookNoEntry       = "no_entry"
+	BookLeft          = "left_book"
 )
 
-// Ponder outcomes reported in the "ponder" field of a move record.
+// Ponder outcomes recorded for one move.
 const (
-	// PonderNone means the move came from a normal search.
 	PonderNone = "none"
-	// PonderHit means the opponent played the pondered move.
-	PonderHit = "hit"
-	// PonderMiss means the search was stopped, so its move was never played.
+	PonderHit  = "hit"
 	PonderMiss = "miss"
 )
 
@@ -97,7 +90,7 @@ func (ue *Engine) logMove(m moveLog) {
 		),
 	}
 
-	tt := ue.aiEngine.TTStats()
+	tt := ue.searchEngine.TTStats()
 	attrs = append(attrs, slog.Group("tt_cumulative",
 		slog.Uint64("hits", tt.Hits),
 		slog.Uint64("misses", tt.Misses),

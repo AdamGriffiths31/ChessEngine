@@ -1,7 +1,5 @@
 // Package main generates NNUE training data from fixed-node self-play.
-//
-// Each line written is "FEN | score | result": the score in centipawns from
-// White's side, and the game result from White's side (1.0, 0.5 or 0.0).
+// Each line is "FEN | score | result", with the score and the result from White's side.
 package main
 
 import (
@@ -97,17 +95,12 @@ func run(opts options) (err error) {
 	if err != nil {
 		return err
 	}
-	defer func() {
-		if file == nil {
-			return
-		}
-		err = errors.Join(err, file.Close())
-	}()
+	defer func() { err = errors.Join(err, file.Close()) }()
 	writer := bufio.NewWriterSize(file, 1<<20)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
-	ctx, reachedCap := context.WithCancel(ctx)
-	defer reachedCap()
+	ctx, stopWorkers := context.WithCancel(ctx)
+	defer stopWorkers()
 	defer stop()
 	if opts.duration > 0 {
 		var cancel context.CancelFunc
@@ -139,28 +132,18 @@ func run(opts options) (err error) {
 				}
 
 				writeMu.Lock()
-				for _, line := range lines {
-					if _, err := writer.WriteString(line); err != nil {
-						if writeErr == nil {
-							writeErr = err
-						}
-						writeMu.Unlock()
-						reachedCap()
-						return
-					}
-				}
-				err := writer.Flush()
+				err := writeLines(writer, lines)
 				if err != nil && writeErr == nil {
 					writeErr = err
 				}
 				writeMu.Unlock()
 				if err != nil {
-					reachedCap()
+					stopWorkers()
 					return
 				}
 
 				if total := existing + stats.positions.Add(int64(len(lines))); opts.positions > 0 && total >= opts.positions {
-					reachedCap()
+					stopWorkers()
 				}
 			}
 		})
@@ -182,14 +165,18 @@ func run(opts options) (err error) {
 			if ferr := writer.Flush(); ferr != nil {
 				writeErr = errors.Join(writeErr, ferr)
 			}
-			cerr := file.Close()
-			file = nil
-			if cerr != nil {
-				writeErr = errors.Join(writeErr, cerr)
-			}
 			return writeErr
 		}
 	}
+}
+
+func writeLines(w *bufio.Writer, lines []string) error {
+	for _, line := range lines {
+		if _, err := w.WriteString(line); err != nil {
+			return err
+		}
+	}
+	return w.Flush()
 }
 
 func trimAndCountLines(path string) (lines int64, err error) {
@@ -210,9 +197,7 @@ func trimAndCountLines(path string) (lines int64, err error) {
 		buf               = make([]byte, 1<<20)
 	)
 	for {
-		var n int
-		var rerr error
-		n, rerr = file.Read(buf)
+		n, rerr := file.Read(buf)
 		for i, c := range buf[:n] {
 			if c == '\n' {
 				lines++
@@ -273,7 +258,7 @@ func playGame(ctx context.Context, engine *search.MinimaxEngine, rng *rand.Rand,
 		if player == movegen.Black {
 			whiteScore = -whiteScore
 		}
-		if keepPosition(b, player, res) {
+		if keepPosition(b, player, res.BestMove, whiteScore) {
 			records = append(records, record{fen: b.ToFEN(), score: whiteScore})
 		}
 
@@ -319,10 +304,8 @@ func playRandomOpening(g *game.Engine, rng *rand.Rand, plies int) bool {
 	return true
 }
 
-func keepPosition(b *board.Board, player movegen.Player, res search.Result) bool {
-	return !movegen.IsKingInCheck(b, player) &&
-		!res.BestMove.IsCapture && !res.BestMove.HasPromotion() &&
-		abs(int(res.Score)) < maxRecordedScore
+func keepPosition(b *board.Board, player movegen.Player, move board.Move, score int) bool {
+	return !movegen.IsKingInCheck(b, player) && move.IsQuiet() && abs(score) < maxRecordedScore
 }
 
 func gameResult(state *game.State) string {

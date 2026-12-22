@@ -7,7 +7,6 @@ import (
 )
 
 const (
-	startFEN      = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 	castlingFEN   = "r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1"
 	captureFEN    = "rnbqkbnr/ppp1pppp/8/3p4/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2"
 	enPassantFEN  = "rnbqkbnr/ppp1pppp/8/3pP3/8/8/PPPP1PPP/RNBQKBNR w KQkq d6 0 3"
@@ -38,7 +37,7 @@ func captures(p board.Piece) func(*board.Move) {
 	return func(m *board.Move) { m.Captured, m.IsCapture = p, true }
 }
 
-func TestMoveConverter_FromUCI(t *testing.T) {
+func TestFromUCI(t *testing.T) {
 
 	tests := []struct {
 		name string
@@ -46,8 +45,8 @@ func TestMoveConverter_FromUCI(t *testing.T) {
 		uci  string
 		want board.Move
 	}{
-		{"pawn move", startFEN, "e2e4", mv("e2", "e4", board.WhitePawn)},
-		{"knight move", startFEN, "g1f3", mv("g1", "f3", board.WhiteKnight)},
+		{"pawn move", board.StartFEN, "e2e4", mv("e2", "e4", board.WhitePawn)},
+		{"knight move", board.StartFEN, "g1f3", mv("g1", "f3", board.WhiteKnight)},
 		{"capture", captureFEN, "e4d5", mv("e4", "d5", board.WhitePawn, captures(board.BlackPawn))},
 		{"white promotion", whitePromoFEN, "a7a8q", mv("a7", "a8", board.WhitePawn, promotesTo(board.WhiteQueen))},
 		{"black promotion", blackPromoFEN, "a2a1n", mv("a2", "a1", board.BlackPawn, promotesTo(board.BlackKnight))},
@@ -72,8 +71,8 @@ func TestMoveConverter_FromUCI(t *testing.T) {
 	}
 }
 
-func TestMoveConverter_FromUCIErrors(t *testing.T) {
-	start, err := board.FromFEN(startFEN)
+func TestFromUCIErrors(t *testing.T) {
+	start, err := board.FromFEN(board.StartFEN)
 	if err != nil {
 		t.Fatal(err)
 	}

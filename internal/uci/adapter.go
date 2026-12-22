@@ -20,20 +20,18 @@ import (
 )
 
 const (
-	// DefaultMaxDepth is the search depth cap used when a "go" command does
-	// not specify a depth; effectively unlimited, so time is the real bound.
+	// DefaultMaxDepth is the depth used when go does not set one.
 	DefaultMaxDepth = 999
-	// DefaultMoveTime is the per-move time budget used when a "go" command
-	// specifies neither a move time nor clock times.
+	// DefaultMoveTime is the time used when go sets neither movetime nor a clock.
 	DefaultMoveTime = 5 * time.Second
 
 	emptyOptionValue = "<empty>"
 )
 
-// Engine wraps the chess engine with UCI protocol support.
+// Engine is the UCI front end.
 type Engine struct {
 	engine           *game.Engine
-	aiEngine         *search.MinimaxEngine
+	searchEngine     *search.MinimaxEngine
 	options          map[string]string
 	cancelSearch     context.CancelFunc
 	searchDone       chan struct{}
@@ -50,28 +48,22 @@ type Engine struct {
 	prober           *book.Prober
 }
 
-// NewUCIEngine creates a new UCI engine wrapper.
+// NewUCIEngine returns an engine on the starting position, using the built-in book.
 func NewUCIEngine() *Engine {
-	minimaxEngine := search.NewMinimaxEngine()
-	minimaxEngine.SetTranspositionTableSize(256)
+	searchEngine := search.NewMinimaxEngine()
+	searchEngine.SetTranspositionTableSize(256)
 
-	engine := &Engine{
+	return &Engine{
 		engine:        game.NewEngine(),
-		aiEngine:      minimaxEngine,
+		searchEngine:  searchEngine,
 		options:       make(map[string]string),
 		session:       fmt.Sprintf("%d-%d", time.Now().Unix(), os.Getpid()),
 		uciLogEnabled: slog.Default().Enabled(context.Background(), slog.LevelDebug),
 		bookFile:      book.Builtin,
 	}
-
-	return engine
 }
 
-// SetBookFile configures the opening book path used to build the book prober.
-// The prober is constructed once, on the first "go" command that finds a
-// non-empty book file after a change of path (see probeBook). The engine starts
-// on book.Builtin, the book embedded in the binary; passing an empty path
-// disables the opening book. The choice is logged at Info level.
+// SetBookFile selects the opening book. An empty path turns the book off.
 func (ue *Engine) SetBookFile(path string) {
 	ue.bookFile = path
 	ue.prober = nil
@@ -82,7 +74,7 @@ func (ue *Engine) SetBookFile(path string) {
 	}
 }
 
-// Run starts the UCI engine main loop.
+// Run reads UCI commands until quit.
 func (ue *Engine) Run(input io.Reader, output io.Writer) error {
 	if input == nil || output == nil {
 		return fmt.Errorf("input and output cannot be nil")
@@ -132,15 +124,17 @@ func (ue *Engine) startSearch(args []string) {
 	ue.cancelSearch = cancel
 	ue.searchDone = done
 
-	if params := ParseGo(args); params.Ponder {
-		budget := ue.searchTimeout(params, ue.engine.GetCurrentPlayer())
+	params := ParseGo(args)
+	player := ue.engine.GetCurrentPlayer()
+	budget := ue.searchTimeout(params, player)
+	if params.Ponder {
 		ue.ponder = &ponderState{cancel: cancel, hitLimit: budget.Soft}
 	}
 
 	go func() {
 		defer close(done)
 		defer cancel()
-		ue.handleGo(ctx, args)
+		ue.handleGo(ctx, params, player, budget)
 	}()
 }
 
@@ -171,7 +165,7 @@ func (ue *Engine) send(line string) {
 	}
 }
 
-// HandleCommand processes a single UCI command and returns the response.
+// HandleCommand runs one UCI command and returns its response.
 func (ue *Engine) HandleCommand(input string) string {
 	return ue.handleCommand(ParseCommand(input))
 }
@@ -181,7 +175,7 @@ func (ue *Engine) handleCommand(cmd Command) string {
 	case "uci":
 		return ue.handleUCI()
 	case "isready":
-		return ue.handleIsReady()
+		return "readyok"
 	case "position":
 		return ue.handlePosition(cmd.Args)
 	case "stop":
@@ -205,9 +199,7 @@ func (ue *Engine) handleBench(args []string) string {
 	return report
 }
 
-// BenchReport runs search.RunBench at the depth given in args[0] (default
-// search.DefaultBenchDepth) and formats the result. The final line,
-// "Bench: <nodes> nodes <nps> nps", is the shape OpenBench-style tooling parses.
+// BenchReport formats a fixed-depth search of the bench positions.
 func BenchReport(args []string) (string, error) {
 	depth := search.DefaultBenchDepth
 	if len(args) > 0 {
@@ -236,10 +228,6 @@ func (ue *Engine) handleUCI() string {
 	}
 
 	return strings.Join(response, "\n")
-}
-
-func (ue *Engine) handleIsReady() string {
-	return FormatReadyOK()
 }
 
 func (ue *Engine) handlePosition(args []string) string {
@@ -271,12 +259,8 @@ func (ue *Engine) handlePosition(args []string) string {
 	return ""
 }
 
-func (ue *Engine) handleGo(ctx context.Context, args []string) {
-	params := ParseGo(args)
-	player := ue.engine.GetCurrentPlayer()
-
+func (ue *Engine) handleGo(ctx context.Context, params SearchParams, player movegen.Player, budget timeBudget) {
 	config := ue.buildSearchConfig(params)
-	budget := ue.searchTimeout(params, player)
 	config.MaxTime = budget.Hard
 	config.SoftTime = budget.Soft
 
@@ -338,7 +322,7 @@ func (ue *Engine) handleGo(ctx context.Context, args []string) {
 	}
 
 	if ue.moveNumber%10 == 0 {
-		ttStats := ue.aiEngine.TTStats()
+		ttStats := ue.searchEngine.TTStats()
 		if ttStats.Hits > 0 || ttStats.Misses > 0 {
 			ue.send(fmt.Sprintf("info string TT: %d hits, %d misses, %d collisions, %.1f%% hit rate | Second bucket: %d uses, %.1f%% rate",
 				ttStats.Hits, ttStats.Misses, ttStats.Collisions, ttStats.HitRate, ttStats.SecondBucketUse, ttStats.SecondBucketRate))
@@ -351,7 +335,6 @@ func (ue *Engine) handleGo(ctx context.Context, args []string) {
 func (ue *Engine) buildSearchConfig(params SearchParams) search.Config {
 	config := search.Config{
 		MaxDepth:          DefaultMaxDepth,
-		MaxTime:           DefaultMoveTime,
 		RepetitionHistory: ue.engine.HashHistory(),
 	}
 
@@ -425,7 +408,7 @@ func (ue *Engine) searchWithFallback(ctx context.Context, config search.Config, 
 		return ue.fallbackResult(player)
 	}
 
-	return ue.aiEngine.FindBestMove(ctx, searchBoard, player, config)
+	return ue.searchEngine.FindBestMove(ctx, searchBoard, player, config)
 }
 
 func (ue *Engine) fallbackResult(player movegen.Player) search.Result {
@@ -487,7 +470,7 @@ func (ue *Engine) handleSetOption(args []string) string {
 	case "Hash":
 		var hashSizeMB int
 		if _, err := fmt.Sscanf(value, "%d", &hashSizeMB); err == nil && hashSizeMB > 0 {
-			ue.aiEngine.SetTranspositionTableSize(hashSizeMB)
+			ue.searchEngine.SetTranspositionTableSize(hashSizeMB)
 		}
 	case "BookFile":
 		if value == emptyOptionValue {
@@ -501,9 +484,6 @@ func (ue *Engine) handleSetOption(args []string) string {
 	return ""
 }
 
-// setEvalFile picks the evaluation: the embedded network when path is
-// empty, the hand-written eval for "hce", otherwise the network at path,
-// falling back to the embedded one if it cannot be loaded.
 func (ue *Engine) setEvalFile(path string) {
 	if path == emptyOptionValue {
 		path = ""
@@ -513,7 +493,7 @@ func (ue *Engine) setEvalFile(path string) {
 		slog.Error("loading EvalFile failed; using the embedded network", "path", path, "error", err)
 		evaluator = nnue.NewDefaultEvaluator()
 	}
-	ue.aiEngine.SetEvaluator(evaluator)
+	ue.searchEngine.SetEvaluator(evaluator)
 }
 
 func (ue *Engine) handleNewGame() string {
@@ -522,7 +502,7 @@ func (ue *Engine) handleNewGame() string {
 	ue.gameNumber++
 	ue.prevMoveFromBook = false
 
-	ue.aiEngine.ClearSearchState()
+	ue.searchEngine.ClearSearchState()
 
 	hashSize := 128
 	if hashStr, exists := ue.options["Hash"]; exists {

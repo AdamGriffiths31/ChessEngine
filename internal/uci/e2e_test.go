@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/AdamGriffiths31/ChessEngine/internal/board"
 	"github.com/AdamGriffiths31/ChessEngine/internal/game"
 	"github.com/AdamGriffiths31/ChessEngine/internal/movegen"
 )
@@ -135,7 +136,7 @@ func assertBestMoveIsLegalAfterE2E4(t *testing.T, lines []string) {
 	}
 
 	gameEngine := game.NewEngine()
-	if err := gameEngine.LoadFromFEN("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"); err != nil {
+	if err := gameEngine.LoadFromFEN(board.StartFEN); err != nil {
 		t.Fatalf("LoadFromFEN(startpos) failed: %v", err)
 	}
 	e2e4, err := FromUCI("e2e4", gameEngine.GetState().Board)

@@ -49,3 +49,8 @@ func (b *Board) HasEnPassantCapturer() bool {
 func (b *Board) SetBlackToMove(black bool) {
 	b.blackToMove = black
 }
+
+// SetCastlingRights replaces the board's castling rights.
+func (b *Board) SetCastlingRights(rights CastlingRights) {
+	b.castlingRights = rights
+}
