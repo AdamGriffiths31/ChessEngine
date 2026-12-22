@@ -2,7 +2,7 @@
 
 ## Files
 
-- `tools/lichess/config.yml`: a snapshot of the lichess-bot configuration to copy by hand to `<lichess-bot>/config.yml`. `run.ps1` does not load this file. It holds no secrets.
+- `tools/lichess/config.yml`: a snapshot of the lichess-bot configuration to copy by hand to `<lichess-bot>/config.yml`. `run.ps1` does not load this file. It holds no secrets. `engine.working_dir` is set to `D:/Documents/VS Code/ChessEngine`. Change that path if the engine checkout lives somewhere else.
 - `tools/lichess/run.ps1`: reads `LICHESS_TOKEN` from `.env`, passes it on as `LICHESS_BOT_TOKEN`, and starts the bot. It sets `CHESS_DEBUG_LOG` so the engine logs to `<lichess-bot>/logs/engine.jsonl`.
 - `tools/lichess/review_log.py`: replays that log against Stockfish.
 

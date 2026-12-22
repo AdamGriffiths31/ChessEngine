@@ -10,7 +10,7 @@ Run `GOEXPERIMENT=simd go run ./cmd/bench sprt -h` for the full list.
 | `-games` | `4000` | Cap on total games, played as `games/2` opening pairs. SPRT can stop earlier if a bound is crossed |
 | `-concurrency` | `1` | Games in parallel. 500 games at `1+0.05` take about 55 minutes at 1 and 7-10 minutes at 8 |
 | `-base-options`, `-dev-options` | none | Comma-separated UCI options such as `Hash=64`. Our engine has no `Threads` option |
-| `-elo0`, `-elo1` | `0`, `2` | Bounds in normalized Elo. `[0, 2]` or `[0, 5]` for a gainer, `[-2, 0]` to show a refactor is not a regression |
+| `-elo0`, `-elo1` | `0`, `2` | Bounds in normalized Elo. `[0, 2]` or `[0, 5]` for a gainer, `[-2, 0]` to show a refactor is not a regression. The skill example uses `[0, 5]` |
 | `-alpha`, `-beta` | `0.05` | Error rates |
 | `-openings` | `testdata/8moves_v3.epd` | 34,700 balanced 8-move positions, picked at random |
 | `-pgn` | none | File to save the games to, in UCI notation. Use it to trace an illegal move. fastchess appends, so give each run its own file |
