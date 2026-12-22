@@ -10,7 +10,6 @@ import (
 	"strings"
 )
 
-// magic starts every packed file.
 var magic = [8]byte{'N', 'N', 'U', 'E', 'P', 'O', 'S', '1'}
 
 // Records is a run of packed positions held back to back.

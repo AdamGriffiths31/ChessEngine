@@ -33,6 +33,9 @@ func TestParseLine_KeepsEveryField(t *testing.T) {
 		if got := strings.Fields(fen); got[0] != fields[0] || got[1] != fields[1] {
 			t.Errorf("%q: board FEN %q, want placement %q and side %q", line, fen, fields[0], fields[1])
 		}
+		if got := strings.Fields(fen); got[2] != "-" || got[3] != "-" {
+			t.Errorf("%q: board FEN %q keeps castling or en passant, which a record does not store", line, fen)
+		}
 		if r.BlackToMove() != (fields[1] == "b") {
 			t.Errorf("%q: BlackToMove %v", line, r.BlackToMove())
 		}
@@ -80,6 +83,7 @@ func TestParseLine_RejectsMalformedLines(t *testing.T) {
 		"8/8/8/8/8/8/8/K6k w - - 0 1 | 12 | 0.7",
 		"8/8/8/8/8/8/8/K6x w - - 0 1 | 12 | 0.5",
 		"8/8/8/8/8/8/8/K6k | 12 | 0.5",
+		"8/8/8/8/8/8/8/K6k Q - - 0 1 | 12 | 0.5",
 	} {
 		if _, err := parseLine(line); err == nil {
 			t.Errorf("%q parsed, want an error", line)
