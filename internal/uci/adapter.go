@@ -25,6 +25,7 @@ const (
 	// DefaultMoveTime is the time used when go sets neither movetime nor a clock.
 	DefaultMoveTime = 5 * time.Second
 
+	defaultHashMB    = 128
 	emptyOptionValue = "<empty>"
 )
 
@@ -51,7 +52,7 @@ type Engine struct {
 // NewUCIEngine returns an engine on the starting position, using the built-in book.
 func NewUCIEngine() *Engine {
 	searchEngine := search.NewMinimaxEngine()
-	searchEngine.SetTranspositionTableSize(256)
+	searchEngine.SetTranspositionTableSize(defaultHashMB)
 
 	return &Engine{
 		engine:        game.NewEngine(),
@@ -219,7 +220,7 @@ func (ue *Engine) handleUCI() string {
 	response := []string{
 		"id name ChessEngine",
 		"id author Adam Griffiths",
-		"option name Hash type spin default 128 min 1 max 1024",
+		fmt.Sprintf("option name Hash type spin default %d min 1 max 1024", defaultHashMB),
 		"option name Move Overhead type spin default 50 min 0 max 5000",
 		"option name Ponder type check default false",
 		"option name BookFile type string default " + book.Builtin,
@@ -496,6 +497,16 @@ func (ue *Engine) setEvalFile(path string) {
 	ue.searchEngine.SetEvaluator(evaluator)
 }
 
+func (ue *Engine) hashSizeMB() int {
+	hashSize := defaultHashMB
+	if hashStr, exists := ue.options["Hash"]; exists {
+		if _, err := fmt.Sscanf(hashStr, "%d", &hashSize); err != nil || hashSize < 1 {
+			return defaultHashMB
+		}
+	}
+	return hashSize
+}
+
 func (ue *Engine) handleNewGame() string {
 	ue.engine.Reset()
 	ue.moveNumber = 0
@@ -504,12 +515,8 @@ func (ue *Engine) handleNewGame() string {
 
 	ue.searchEngine.ClearSearchState()
 
-	hashSize := 128
-	if hashStr, exists := ue.options["Hash"]; exists {
-		if _, err := fmt.Sscanf(hashStr, "%d", &hashSize); err != nil || hashSize < 1 {
-			hashSize = 128
-		}
-	}
+	hashSize := ue.hashSizeMB()
+	ue.searchEngine.SetTranspositionTableSize(hashSize)
 
 	slog.Info("new game", "session", ue.session, "game", ue.gameNumber, "hash_mb", hashSize)
 
