@@ -147,13 +147,22 @@ func (m *searchState) searchRootMoves(rs *rootSearch, depth int, alpha, beta eva
 	n := nodeInfo{player: rs.player, depth: depth, alpha: alpha, beta: beta, collectPV: true}
 	best := RootMove{Score: -scoreInfinity}
 	searched := 0
-	for i := range rs.moves {
+	searching, rootHash := m.searchingAt(depth), m.board.GetHash()
+	order := make([]int, len(rs.moves), 2*len(rs.moves))
+	for i := range order {
+		order[i] = i
+	}
+	for pos := 0; pos < len(order); pos++ {
 		if m.cancelled || (searched > 0 && rs.expired(m.config.MaxTime)) {
 			break
 		}
-		candidate := &rs.moves[i]
+		candidate := &rs.moves[order[pos]]
 		move := candidate.Move
 		candidate.Score, candidate.exact = -scoreInfinity, false
+		if pos < len(rs.moves) && searching.shouldDefer(rootHash, move, searched) {
+			order = append(order, order[pos])
+			continue
+		}
 		undo, ok := m.tryMove(move, rs.player)
 		if !ok {
 			continue
@@ -162,7 +171,9 @@ func (m *searchState) searchRootMoves(rs *rootSearch, depth int, alpha, beta eva
 		searched++
 		m.addHistory(m.board.GetHash())
 		m.plies[1].clearPV()
+		searching.add(rootHash, move)
 		score := m.searchChild(&n, move, false, searched, alpha)
+		searching.remove(rootHash, move)
 		m.board.UnmakeMove(undo)
 		m.removeHistory()
 

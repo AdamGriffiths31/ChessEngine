@@ -22,7 +22,8 @@ type evaluatorCloner interface {
 
 // SetThreads sets how many threads search each position. Above one, helper
 // threads search the same position on their own boards and share only the
-// transposition table, and the main thread's result is returned (Lazy SMP).
+// transposition table and a list of the moves being searched, and the main
+// thread's result is returned (Lazy SMP with deferred moves).
 // Results are then not reproducible.
 func (m *MinimaxEngine) SetThreads(n int) {
 	m.threads = min(max(n, 1), MaxThreads)
@@ -37,6 +38,7 @@ func (m *MinimaxEngine) SetThreads(n int) {
 // have nothing to share, and evaluators that cannot be cloned.
 func (m *MinimaxEngine) startHelpers(ctx context.Context, b *board.Board, player movegen.Player, config Config, startTime time.Time) (stop func() int64) {
 	cloner, ok := m.evaluator.(evaluatorCloner)
+	m.searching = nil
 	if m.threads <= 1 || !ok || m.transpositionTable == nil || config.MaxNodes > 0 || config.SoftNodes > 0 {
 		return func() int64 { return 0 }
 	}
@@ -47,6 +49,7 @@ func (m *MinimaxEngine) startHelpers(ctx context.Context, b *board.Board, player
 		m.helpers = append(m.helpers, helper)
 	}
 
+	m.searching = &searchingTable{}
 	// Only the main thread decides when the time is used up.
 	config.SoftTime = 0
 	ctx, cancel := context.WithCancel(ctx)
@@ -54,6 +57,7 @@ func (m *MinimaxEngine) startHelpers(ctx context.Context, b *board.Board, player
 	var wg sync.WaitGroup
 	for i, helper := range m.helpers {
 		helper.transpositionTable = m.transpositionTable.share()
+		helper.searching = m.searching
 		helperBoard := *b
 		wg.Go(func() {
 			// A panic here would end the process, out of reach of the

@@ -117,3 +117,22 @@ func TestSharedTableNeverReturnsMixedEntries(t *testing.T) {
 	}
 	wg.Wait()
 }
+
+func TestSearchingTable(t *testing.T) {
+	t.Parallel()
+	table := &searchingTable{}
+	move := board.Move{From: sq(4, 1), To: sq(4, 3), Promotion: board.Empty}
+	// One more position than a set holds, all in the same set.
+	for i := range uint64(searchingWays + 1) {
+		table.add(i*searchingSets, move)
+		if !table.has(i*searchingSets, move) {
+			t.Errorf("position %d missing right after add", i)
+		}
+	}
+	for i := range uint64(searchingWays + 1) {
+		table.remove(i*searchingSets, move)
+		if table.has(i*searchingSets, move) {
+			t.Errorf("position %d still listed after remove", i)
+		}
+	}
+}

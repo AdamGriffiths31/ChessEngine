@@ -1,6 +1,8 @@
 package search
 
 import (
+	"cmp"
+
 	"github.com/AdamGriffiths31/ChessEngine/internal/board"
 	"github.com/AdamGriffiths31/ChessEngine/internal/eval"
 	"github.com/AdamGriffiths31/ChessEngine/internal/movegen"
@@ -135,8 +137,10 @@ func (m *searchState) searchMoves(n *nodeInfo, ttMove board.Move) eval.Evaluatio
 	defer movegen.ReleaseMoveList(picker.list)
 	searched, quiets := 0, 0
 	hasLegal := false
+	searching := m.searchingAt(n.depth)
+	var deferred []deferredMove
 	for !m.cancelled {
-		move, ok := picker.next(m)
+		move, number, ok := m.nextMove(&picker, &deferred)
 		if !ok {
 			break
 		}
@@ -154,6 +158,10 @@ func (m *searchState) searchMoves(n *nodeInfo, ttMove board.Move) eval.Evaluatio
 				hasLegal = true
 			}
 			(*counter)++
+			continue
+		}
+		if number == 0 && searching.shouldDefer(n.hash, move, searched) {
+			deferred = append(deferred, deferredMove{move, searched + 1})
 			continue
 		}
 		undo, ok := m.tryMove(move, n.player)
@@ -182,7 +190,9 @@ func (m *searchState) searchMoves(n *nodeInfo, ttMove board.Move) eval.Evaluatio
 		if n.collectPV {
 			m.plies[n.ply+1].clearPV()
 		}
-		score := m.searchChild(n, move, givesCheck, searched, alpha)
+		searching.add(n.hash, move)
+		score := m.searchChild(n, move, givesCheck, cmp.Or(number, searched), alpha)
+		searching.remove(n.hash, move)
 		b.UnmakeMove(undo)
 		m.removeHistory()
 		if move.IsQuiet() {
