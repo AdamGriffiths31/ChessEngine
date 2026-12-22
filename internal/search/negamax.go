@@ -460,7 +460,7 @@ func (m *searchState) calculateLMRReduction(n *nodeInfo, legalMoveCount int, giv
 		return 0
 	}
 
-	reduction := LMRTable[min(n.depth, lmrTableDepths-1)][min(legalMoveCount, lmrTableMoves-1)]
+	reduction := LMRTable[min(n.depth, lmrTableDepths-1)][min(legalMoveCount, lmrTableMoves-1)] + m.extraReduction
 
 	historyScore := m.historyTable.GetHistoryScore(move)
 	switch {
