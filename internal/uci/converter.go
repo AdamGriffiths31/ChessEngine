@@ -6,7 +6,7 @@ import (
 	"github.com/AdamGriffiths31/ChessEngine/internal/board"
 )
 
-// FromUCI converts UCI notation to internal Move representation.
+// FromUCI parses a UCI move on b.
 func FromUCI(uciMove string, b *board.Board) (board.Move, error) {
 	if b == nil {
 		return board.Move{}, fmt.Errorf("board cannot be nil")
@@ -42,8 +42,7 @@ func FromUCI(uciMove string, b *board.Board) (board.Move, error) {
 	}
 
 	if len(uciMove) == 5 {
-		promotion := parsePromotionPiece(uciMove[4], piece)
-		move.Promotion = promotion
+		move.Promotion = parsePromotionPiece(uciMove[4], piece)
 	}
 
 	move.IsCastling = isCastlingMove(move, piece)
@@ -53,10 +52,6 @@ func FromUCI(uciMove string, b *board.Board) (board.Move, error) {
 }
 
 func parseUCISquare(uciSquare string) (board.Square, error) {
-	if len(uciSquare) != 2 {
-		return board.Square{}, fmt.Errorf("invalid square notation: %s", uciSquare)
-	}
-
 	file := int(uciSquare[0] - 'a')
 	rank := int(uciSquare[1] - '1')
 
@@ -67,74 +62,37 @@ func parseUCISquare(uciSquare string) (board.Square, error) {
 	return board.NewSquare(file, rank), nil
 }
 
-func parsePromotionPiece(promotionChar byte, originalPiece board.Piece) board.Piece {
-	isWhite := originalPiece >= 'A' && originalPiece <= 'Z'
-
-	switch promotionChar {
-	case 'q':
-		if isWhite {
-			return board.WhiteQueen
-		}
-		return board.BlackQueen
-	case 'r':
-		if isWhite {
-			return board.WhiteRook
-		}
-		return board.BlackRook
-	case 'b':
-		if isWhite {
-			return board.WhiteBishop
-		}
-		return board.BlackBishop
+func parsePromotionPiece(promotion byte, moving board.Piece) board.Piece {
+	side := 0
+	if !board.IsWhitePiece(moving) {
+		side = 1
+	}
+	switch promotion {
 	case 'n':
-		if isWhite {
-			return board.WhiteKnight
-		}
-		return board.BlackKnight
+		return [2]board.Piece{board.WhiteKnight, board.BlackKnight}[side]
+	case 'b':
+		return [2]board.Piece{board.WhiteBishop, board.BlackBishop}[side]
+	case 'r':
+		return [2]board.Piece{board.WhiteRook, board.BlackRook}[side]
 	default:
-		if isWhite {
-			return board.WhiteQueen
-		}
-		return board.BlackQueen
+		return [2]board.Piece{board.WhiteQueen, board.BlackQueen}[side]
 	}
 }
 
 func isCastlingMove(move board.Move, piece board.Piece) bool {
-	if piece == board.WhiteKing || piece == board.BlackKing {
-		if abs(int(move.To.File-move.From.File)) == 2 && move.To.Rank == move.From.Rank {
-			return true
-		}
-	}
-	return false
+	delta := int(move.To.File - move.From.File)
+	return (piece == board.WhiteKing || piece == board.BlackKing) &&
+		move.To.Rank == move.From.Rank && (delta == 2 || delta == -2)
 }
 
 func isEnPassantMove(move board.Move, piece board.Piece, b *board.Board) bool {
-	if b == nil {
+	if (piece != board.WhitePawn && piece != board.BlackPawn) || move.Captured != board.Empty {
 		return false
 	}
-	if piece != board.WhitePawn && piece != board.BlackPawn {
+	delta := int(move.To.File - move.From.File)
+	if delta != 1 && delta != -1 {
 		return false
 	}
-	if abs(int(move.To.File-move.From.File)) != 1 {
-		return false
-	}
-	if move.Captured != board.Empty {
-		return false
-	}
-
-	enPassantTarget, hasEnPassant := b.GetEnPassantTarget()
-	if hasEnPassant &&
-		move.To.File == enPassantTarget.File &&
-		move.To.Rank == enPassantTarget.Rank {
-		return true
-	}
-
-	return false
-}
-
-func abs(x int) int {
-	if x < 0 {
-		return -x
-	}
-	return x
+	target, ok := b.GetEnPassantTarget()
+	return ok && move.To == target
 }

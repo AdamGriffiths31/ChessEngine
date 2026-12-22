@@ -3,7 +3,7 @@ package uci
 import "time"
 
 const (
-	// DefaultMoveOverhead is the default "Move Overhead": time kept back per move for latency.
+	// DefaultMoveOverhead is the time kept back on each move when Move Overhead is unset.
 	DefaultMoveOverhead = 50 * time.Millisecond
 
 	suddenDeathHorizon = 40
