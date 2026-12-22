@@ -461,7 +461,7 @@ func (m *searchState) calculateLMRReduction(n *nodeInfo, legalMoveCount int, giv
 
 	reduction := LMRTable[min(n.depth, lmrTableDepths-1)][min(legalMoveCount, lmrTableMoves-1)]
 
-	historyScore := m.historyTable.GetHistoryScore(move)
+	historyScore := m.quietHistory(move, n.ply)
 	switch {
 	case historyScore > HistoryHighThreshold:
 		return 0
