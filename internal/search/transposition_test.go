@@ -430,17 +430,26 @@ func TestStore_OlderEntryEvictedBeforeDeeperOne(t *testing.T) {
 	}
 }
 
-func TestPackDepthAge_ClampsDeepDepths(t *testing.T) {
-	packed := packDepthAge(40, EntryExact, 2)
-	depth, entryType, age := unpackDepthAge(packed)
-	if depth != 15 {
-		t.Errorf("depth 40 packed as %d, want clamped 15", depth)
+func TestStore_KeepsDepthsAboveFifteen(t *testing.T) {
+	for _, tc := range []struct{ depth, want int }{{15, 15}, {16, 16}, {40, 40}, {255, 255}, {999, 255}} {
+		tt := NewTranspositionTable(1)
+		tt.Store(42, tc.depth, 100, EntryLowerBound, board.Move{})
+		entry, found := tt.Probe(42)
+		if !found || entry.GetDepth() != tc.want || entry.GetType() != EntryLowerBound {
+			t.Errorf("stored depth %d: found=%v entry=%+v, want depth %d", tc.depth, found, entry, tc.want)
+		}
 	}
-	if entryType != EntryExact {
-		t.Errorf("entry type corrupted by packing: %v", entryType)
-	}
-	if age != 2 {
-		t.Errorf("age corrupted by packing: %d", age)
+}
+
+func TestKeepValue_DropsWithEverySearchAge(t *testing.T) {
+	tt := NewTranspositionTable(1)
+	tt.Store(42, 30, 100, EntryExact, board.Move{})
+	entry, _ := tt.Probe(42)
+	for searches := range 6 {
+		if got, want := tt.keepValue(entry), 30-ttAgePenalty*searches; got != want {
+			t.Errorf("after %d searches keepValue = %d, want %d", searches, got, want)
+		}
+		tt.IncrementAge()
 	}
 }
 
