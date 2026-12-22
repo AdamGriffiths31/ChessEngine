@@ -44,6 +44,9 @@ type MinimaxEngine struct {
 
 	threads int
 	helpers []*MinimaxEngine
+
+	// searching is shared by the threads of one search, and nil with one thread.
+	searching *searchingTable
 }
 
 // NewMinimaxEngine creates a search engine that evaluates with the built-in network.
