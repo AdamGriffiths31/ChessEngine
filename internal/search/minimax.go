@@ -34,6 +34,7 @@ type MinimaxEngine struct {
 	transpositionTable *TranspositionTable
 	zobrist            *book.ZobristHash
 	historyTable       *HistoryTable
+	contHistory        *ContinuationHistory
 	seeCalculator      *eval.SEECalculator
 	searchStack
 	zobristHistory [MaxGamePly]uint64
@@ -45,6 +46,7 @@ func NewMinimaxEngine() *MinimaxEngine {
 		evaluator:     nnue.NewDefaultEvaluator(),
 		zobrist:       book.GetPolyglotHash(),
 		historyTable:  NewHistoryTable(),
+		contHistory:   NewContinuationHistory(),
 		seeCalculator: eval.NewSEECalculator(),
 	}
 }
@@ -91,6 +93,7 @@ func (m *MinimaxEngine) FindBestMove(ctx context.Context, b *board.Board, player
 	}
 
 	m.historyTable.Age()
+	m.contHistory.Age()
 
 	return state.runIterativeDeepening(ctx, player, startTime)
 }
@@ -126,4 +129,5 @@ func (m *MinimaxEngine) ClearSearchState() {
 		m.transpositionTable.Clear()
 	}
 	m.historyTable.Clear()
+	m.contHistory.Clear()
 }

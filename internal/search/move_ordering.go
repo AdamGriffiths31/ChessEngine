@@ -89,7 +89,7 @@ func (m *searchState) fullMovePicker(player movegen.Player, ply int, ttMove boar
 			score = scoreKiller
 		}
 		if move.IsQuiet() {
-			score += int(m.historyTable.GetHistoryScore(move)) * historyScoreScale
+			score += int(m.quietHistory(move, ply)) * historyScoreScale
 		}
 		p.scores[i] = score
 	}
@@ -156,11 +156,6 @@ func cannotEvade(move *board.Move, evasions board.Bitboard) bool {
 		return false
 	}
 	return !evasions.HasBit(move.To.Index())
-}
-
-// Include skipped pseudo-legal moves, as required by the history malus.
-func (p *movePicker) earlierMoves() []board.Move {
-	return p.list.Moves[:p.index-1]
 }
 
 func (p *plyState) scoreCaptures(moveList *movegen.MoveList) {
