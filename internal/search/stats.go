@@ -92,6 +92,10 @@ type Stats struct {
 	RazoringCutoffs  int64 `json:"razoring_cutoffs"`
 	RazoringFailed   int64 `json:"razoring_failed"`
 
+	SingularSearches   int64 `json:"singular_searches"`
+	SingularExtensions int64 `json:"singular_extensions"`
+	SingularCutoffs    int64 `json:"singular_cutoffs"`
+
 	FutilityPrunes int64 `json:"futility_prunes"`
 	LMPPrunes      int64 `json:"lmp_prunes"`
 

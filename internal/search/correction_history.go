@@ -105,7 +105,7 @@ func (m *searchState) setStaticEval(n *nodeInfo) {
 // eval. It skips nodes where the gap says nothing about the eval: checks,
 // tactical best moves, mates, and bounds the static eval already satisfies.
 func (m *searchState) learnCorrection(n *nodeInfo, bestScore eval.EvaluationScore, bestMove board.Move) {
-	if m.cancelled || n.inCheck || n.depth == 0 || isMateScore(bestScore) ||
+	if m.cancelled || n.inCheck || n.depth == 0 || n.excluded.IsValid() || isMateScore(bestScore) ||
 		bestMove.IsCapture || bestMove.HasPromotion() {
 		return
 	}
