@@ -346,10 +346,7 @@ func (m *searchState) tryNullMove(n *nodeInfo) (score eval.EvaluationScore, done
 		return 0, false
 	}
 
-	nullReduction := NullMoveReduction
-	if n.depth >= NullMoveDeepDepth {
-		nullReduction++
-	}
+	nullReduction := NullMoveReduction + n.depth/NullMoveDepthDivisor
 
 	m.stats.NullMoves++
 
