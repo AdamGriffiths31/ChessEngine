@@ -33,7 +33,7 @@ func TestTryReverseFutility_Declines(t *testing.T) {
 			m := &searchState{MinimaxEngine: NewMinimaxEngine()}
 			b := testutil.MustFromFEN(t, tt.fen)
 			m.board = b
-			score, done := m.tryReverseFutility(&nodeInfo{player: movegen.White, depth: tt.depth, alpha: tt.alpha, beta: tt.beta, stmEval: tt.staticEval, inCheck: tt.inCheck}, tt.staticEval)
+			score, done := m.tryReverseFutility(&nodeInfo{player: movegen.White, depth: tt.depth, alpha: tt.alpha, beta: tt.beta, stmEval: tt.staticEval, inCheck: tt.inCheck})
 			if done || score != 0 {
 				t.Errorf("= (%d, done=%v), want it to decline", score, done)
 			}

@@ -1,7 +1,6 @@
 package search
 
 import (
-	"math"
 	"unsafe"
 
 	"github.com/AdamGriffiths31/ChessEngine/internal/board"
@@ -18,14 +17,7 @@ const (
 	EntryUpperBound
 )
 
-const (
-	ttAgePenalty = 8
-
-	// The low two bits of TypeAge hold the entry type, the rest the search age.
-	ttTypeMask = 0x3
-	ttAgeShift = 2
-	ttAgeMask  = 0x3F
-)
+const ttAgePenalty = 8
 
 func isMateScore(score eval.EvaluationScore) bool {
 	return score >= eval.MateScore-MateDistanceThreshold || score <= -eval.MateScore+MateDistanceThreshold
@@ -61,11 +53,10 @@ func scoreFromTT(score eval.EvaluationScore, ply int) eval.EvaluationScore {
 
 // TranspositionEntry represents a single entry in the transposition table.
 type TranspositionEntry struct {
-	Hash    uint64
-	Move    uint32
-	Score   eval.EvaluationScore
-	Depth   uint8
-	TypeAge uint8
+	Hash     uint64
+	Move     uint32
+	Score    eval.EvaluationScore
+	DepthAge uint8
 }
 
 // TranspositionTable implements a hash table for storing search results
@@ -101,12 +92,18 @@ func (tt *TranspositionTable) Clear() {
 	*tt = TranspositionTable{table: tt.table, mask: tt.mask}
 }
 
-func packDepth(depth int) uint8 {
-	return uint8(min(max(depth, 0), math.MaxUint8))
+func packDepthAge(depth int, entryType EntryType, age uint32) uint8 {
+	if depth > 0x0F {
+		depth = 0x0F
+	}
+	return uint8((depth&0x0F)<<4) | uint8((entryType&0x3)<<2) | uint8(age&0x3)
 }
 
-func packTypeAge(entryType EntryType, age uint32) uint8 {
-	return uint8(entryType)&ttTypeMask | uint8(age&ttAgeMask)<<ttAgeShift
+func unpackDepthAge(depthAge uint8) (depth int, entryType EntryType, age uint32) {
+	depth = int((depthAge >> 4) & 0x0F)
+	entryType = EntryType((depthAge >> 2) & 0x3)
+	age = uint32(depthAge & 0x3)
+	return
 }
 
 // The existing 32-bit slot has room for a byte per square, the promotion
@@ -184,22 +181,24 @@ func (tt *TranspositionTable) Store(hash uint64, depth int, score eval.Evaluatio
 
 func (tt *TranspositionTable) storeEntry(entry *TranspositionEntry, hash uint64, depth int,
 	score eval.EvaluationScore, entryType EntryType, bestMove board.Move) {
+	currentAge := tt.age & 3
+
 	if entry.Hash != hash || bestMove.IsValid() {
 		entry.Move = packMove(bestMove)
 	}
 	entry.Hash = hash
 	entry.Score = score
-	entry.Depth = packDepth(depth)
-	entry.TypeAge = packTypeAge(entryType, tt.age)
+	entry.DepthAge = packDepthAge(depth, entryType, currentAge)
 }
 
 func (tt *TranspositionTable) refreshAge(entry *TranspositionEntry) {
-	entry.TypeAge = packTypeAge(entry.GetType(), tt.age)
+	depth, entryType, _ := unpackDepthAge(entry.DepthAge)
+	entry.DepthAge = packDepthAge(depth, entryType, tt.age&3)
 }
 
 func (tt *TranspositionTable) keepValue(entry *TranspositionEntry) int {
-	age := uint32(entry.TypeAge >> ttAgeShift)
-	return entry.GetDepth() - ttAgePenalty*int((tt.age-age)&ttAgeMask)
+	depth, _, age := unpackDepthAge(entry.DepthAge)
+	return depth - ttAgePenalty*int((tt.age-age)&3)
 }
 
 // Probe looks up a position in the transposition table using two-bucket collision resolution
@@ -222,12 +221,14 @@ func (tt *TranspositionTable) Probe(hash uint64) (*TranspositionEntry, bool) {
 
 // GetDepth extracts depth from a transposition entry
 func (entry *TranspositionEntry) GetDepth() int {
-	return int(entry.Depth)
+	depth, _, _ := unpackDepthAge(entry.DepthAge)
+	return depth
 }
 
 // GetType extracts the entry type from a transposition entry
 func (entry *TranspositionEntry) GetType() EntryType {
-	return EntryType(entry.TypeAge & ttTypeMask)
+	_, entryType, _ := unpackDepthAge(entry.DepthAge)
+	return entryType
 }
 
 // GetMove extracts the move from a transposition entry
@@ -276,23 +277,6 @@ func (entry *TranspositionEntry) applyBounds(ply int, alpha, beta eval.Evaluatio
 		beta = min(beta, ttScore)
 	}
 	return 0, alpha, beta, false
-}
-
-// refineEval replaces a static eval with the stored search score when the bound
-// shows that the score is closer to the truth. The entry's depth is irrelevant,
-// since any search beats a static eval.
-func (entry *TranspositionEntry) refineEval(ply int, staticEval eval.EvaluationScore) eval.EvaluationScore {
-	score := scoreFromTT(entry.Score, ply)
-	if isMateScore(score) {
-		return staticEval
-	}
-	switch entry.GetType() {
-	case EntryLowerBound:
-		return max(staticEval, score)
-	case EntryUpperBound:
-		return min(staticEval, score)
-	}
-	return score
 }
 
 func (m *searchState) storeTT(hash uint64, depth, ply int, originalAlpha, beta, bestScore eval.EvaluationScore, move board.Move) {
