@@ -88,7 +88,7 @@ func TestProbeTT_BoundBasedCutoffDecisions(t *testing.T) {
 	t.Run("exact entry always cuts off and leaves bounds untouched", func(t *testing.T) {
 		engine, hash := newEngineWithEntry(4, 250, EntryExact, storedMove)
 
-		ttMove, score, alphaOut, betaOut, done := engine.probeTT(hash, 4, 0, 100, 200)
+		ttMove, score, alphaOut, betaOut, done := engine.probeTT(engine.lookupTT(hash), 4, 0, 100, 200)
 
 		if !done {
 			t.Fatal("expected EntryExact to cut off")
@@ -113,7 +113,7 @@ func TestProbeTT_BoundBasedCutoffDecisions(t *testing.T) {
 	t.Run("lower bound cuts off when score reaches beta", func(t *testing.T) {
 		engine, hash := newEngineWithEntry(4, 300, EntryLowerBound, storedMove)
 
-		_, score, _, _, done := engine.probeTT(hash, 4, 0, 100, 200)
+		_, score, _, _, done := engine.probeTT(engine.lookupTT(hash), 4, 0, 100, 200)
 
 		if !done {
 			t.Fatal("expected EntryLowerBound with score >= beta to cut off")
@@ -132,7 +132,7 @@ func TestProbeTT_BoundBasedCutoffDecisions(t *testing.T) {
 	t.Run("lower bound narrows alpha without cutting off when between bounds", func(t *testing.T) {
 		engine, hash := newEngineWithEntry(4, 150, EntryLowerBound, storedMove)
 
-		_, _, alphaOut, betaOut, done := engine.probeTT(hash, 4, 0, 100, 200)
+		_, _, alphaOut, betaOut, done := engine.probeTT(engine.lookupTT(hash), 4, 0, 100, 200)
 
 		if done {
 			t.Fatal("expected no cutoff when lower-bound score is below beta")
@@ -148,7 +148,7 @@ func TestProbeTT_BoundBasedCutoffDecisions(t *testing.T) {
 	t.Run("lower bound leaves alpha alone when score does not exceed it", func(t *testing.T) {
 		engine, hash := newEngineWithEntry(4, 50, EntryLowerBound, storedMove)
 
-		_, _, alphaOut, _, done := engine.probeTT(hash, 4, 0, 100, 200)
+		_, _, alphaOut, _, done := engine.probeTT(engine.lookupTT(hash), 4, 0, 100, 200)
 
 		if done {
 			t.Fatal("expected no cutoff")
@@ -161,7 +161,7 @@ func TestProbeTT_BoundBasedCutoffDecisions(t *testing.T) {
 	t.Run("upper bound cuts off when score falls to alpha WITHOUT counting as a TTCutoff", func(t *testing.T) {
 		engine, hash := newEngineWithEntry(4, 50, EntryUpperBound, storedMove)
 
-		_, score, _, _, done := engine.probeTT(hash, 4, 0, 100, 200)
+		_, score, _, _, done := engine.probeTT(engine.lookupTT(hash), 4, 0, 100, 200)
 
 		if !done {
 			t.Fatal("expected EntryUpperBound with score <= alpha to cut off")
@@ -183,7 +183,7 @@ func TestProbeTT_BoundBasedCutoffDecisions(t *testing.T) {
 	t.Run("upper bound narrows beta without cutting off when between bounds", func(t *testing.T) {
 		engine, hash := newEngineWithEntry(4, 150, EntryUpperBound, storedMove)
 
-		_, _, alphaOut, betaOut, done := engine.probeTT(hash, 4, 0, 100, 200)
+		_, _, alphaOut, betaOut, done := engine.probeTT(engine.lookupTT(hash), 4, 0, 100, 200)
 
 		if done {
 			t.Fatal("expected no cutoff when upper-bound score is above alpha")
@@ -199,7 +199,7 @@ func TestProbeTT_BoundBasedCutoffDecisions(t *testing.T) {
 	t.Run("upper bound leaves beta alone when score does not fall below it", func(t *testing.T) {
 		engine, hash := newEngineWithEntry(4, 250, EntryUpperBound, storedMove)
 
-		_, _, _, betaOut, done := engine.probeTT(hash, 4, 0, 100, 200)
+		_, _, _, betaOut, done := engine.probeTT(engine.lookupTT(hash), 4, 0, 100, 200)
 
 		if done {
 			t.Fatal("expected no cutoff")
@@ -212,7 +212,7 @@ func TestProbeTT_BoundBasedCutoffDecisions(t *testing.T) {
 	t.Run("entry shallower than requested depth is not used for cutoff or narrowing", func(t *testing.T) {
 		engine, hash := newEngineWithEntry(2, 300, EntryLowerBound, storedMove)
 
-		ttMove, _, alphaOut, betaOut, done := engine.probeTT(hash, 5, 0, 100, 200)
+		ttMove, _, alphaOut, betaOut, done := engine.probeTT(engine.lookupTT(hash), 5, 0, 100, 200)
 
 		if done {
 			t.Fatal("expected shallow entry not to cut off a deeper request")
@@ -234,7 +234,7 @@ func TestProbeTT_BoundBasedCutoffDecisions(t *testing.T) {
 	t.Run("invalid stored move is sanitized to the zero move", func(t *testing.T) {
 		engine, hash := newEngineWithEntry(4, 250, EntryExact, board.Move{})
 
-		ttMove, _, _, _, _ := engine.probeTT(hash, 4, 0, 100, 200)
+		ttMove, _, _, _, _ := engine.probeTT(engine.lookupTT(hash), 4, 0, 100, 200)
 
 		if ttMove != (board.Move{}) {
 			t.Errorf("ttMove = %+v, want zero value", ttMove)
@@ -245,7 +245,7 @@ func TestProbeTT_BoundBasedCutoffDecisions(t *testing.T) {
 		engine := &searchState{MinimaxEngine: NewMinimaxEngine()}
 		engine.SetTranspositionTableSize(1)
 
-		ttMove, score, alphaOut, betaOut, done := engine.probeTT(0xDEADBEEF, 4, 0, 100, 200)
+		ttMove, score, alphaOut, betaOut, done := engine.probeTT(engine.lookupTT(0xDEADBEEF), 4, 0, 100, 200)
 
 		if done {
 			t.Fatal("expected a miss on an empty table")
@@ -450,6 +450,34 @@ func TestKeepValue_DropsWithEverySearchAge(t *testing.T) {
 			t.Errorf("after %d searches keepValue = %d, want %d", searches, got, want)
 		}
 		tt.IncrementAge()
+	}
+}
+
+func TestRefineEval(t *testing.T) {
+	const staticEval = 50
+	tests := []struct {
+		name      string
+		score     eval.EvaluationScore
+		entryType EntryType
+		want      eval.EvaluationScore
+	}{
+		{"exact replaces", -20, EntryExact, -20},
+		{"lower bound raises", 80, EntryLowerBound, 80},
+		{"lower bound below the eval says nothing", 20, EntryLowerBound, staticEval},
+		{"upper bound lowers", 20, EntryUpperBound, 20},
+		{"upper bound above the eval says nothing", 80, EntryUpperBound, staticEval},
+		{"winning mate is ignored", eval.MateScore - 5, EntryLowerBound, staticEval},
+		{"losing mate is ignored", -eval.MateScore + 5, EntryUpperBound, staticEval},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			tt := NewTranspositionTable(1)
+			tt.Store(42, 3, tc.score, tc.entryType, board.Move{})
+			entry, _ := tt.Probe(42)
+			if got := entry.refineEval(0, staticEval); got != tc.want {
+				t.Errorf("refineEval = %d, want %d", got, tc.want)
+			}
+		})
 	}
 }
 

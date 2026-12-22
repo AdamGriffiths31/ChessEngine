@@ -70,7 +70,8 @@ func (m *searchState) negamax(player movegen.Player, depth int, alpha, beta eval
 		return alpha
 	}
 
-	ttMove, ttScore, ttAlpha, ttBeta, ttDone := m.probeTT(hash, depth, ply, alpha, beta)
+	entry := m.lookupTT(hash)
+	ttMove, ttScore, ttAlpha, ttBeta, ttDone := m.probeTT(entry, depth, ply, alpha, beta)
 	if ttDone {
 		return ttScore
 	}
@@ -97,7 +98,14 @@ func (m *searchState) negamax(player movegen.Player, depth int, alpha, beta eval
 	if m.updateImproving(&n) {
 		n.lmpLimit *= 2
 	}
-	if score, done := m.tryReverseFutility(&n); done {
+	// Improving compares static evals, so refine only after it is decided.
+	staticEval := n.stmEval
+	if !inCheck && entry != nil {
+		n.stmEval = entry.refineEval(ply, staticEval)
+	}
+	// A shallow stored score can count a poisoned capture as won. Reverse
+	// futility returns without searching a move, so the score may only veto it.
+	if score, done := m.tryReverseFutility(&n, min(staticEval, n.stmEval)); done {
 		return score
 	}
 	if score, done := m.tryNullMove(&n); done {
@@ -292,8 +300,7 @@ func (m *searchState) lookupTT(hash uint64) *TranspositionEntry {
 	return entry
 }
 
-func (m *searchState) probeTT(hash uint64, depth, ply int, alpha, beta eval.EvaluationScore) (ttMove board.Move, score, alphaOut, betaOut eval.EvaluationScore, done bool) {
-	entry := m.lookupTT(hash)
+func (m *searchState) probeTT(entry *TranspositionEntry, depth, ply int, alpha, beta eval.EvaluationScore) (ttMove board.Move, score, alphaOut, betaOut eval.EvaluationScore, done bool) {
 	if entry == nil {
 		return ttMove, 0, alpha, beta, false
 	}
@@ -314,7 +321,7 @@ func (m *searchState) probeTT(hash uint64, depth, ply int, alpha, beta eval.Eval
 	return ttMove, score, alpha, beta, true
 }
 
-func (m *searchState) tryReverseFutility(n *nodeInfo) (score eval.EvaluationScore, done bool) {
+func (m *searchState) tryReverseFutility(n *nodeInfo, stmEval eval.EvaluationScore) (score eval.EvaluationScore, done bool) {
 	if n.inCheck || n.depth <= 0 || n.depth > RFPMaxDepth ||
 		n.beta-n.alpha != 1 ||
 		isMateScore(n.beta) ||
@@ -322,10 +329,10 @@ func (m *searchState) tryReverseFutility(n *nodeInfo) (score eval.EvaluationScor
 		return 0, false
 	}
 	margin := eval.EvaluationScore(n.depth * RFPMargin)
-	if n.stmEval-margin >= n.beta {
+	if stmEval-margin >= n.beta {
 		m.stats.RFPCutoffs++
 		m.stats.CutNodes++
-		return n.stmEval - margin, true
+		return stmEval - margin, true
 	}
 	return 0, false
 }

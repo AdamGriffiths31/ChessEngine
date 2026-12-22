@@ -278,6 +278,23 @@ func (entry *TranspositionEntry) applyBounds(ply int, alpha, beta eval.Evaluatio
 	return 0, alpha, beta, false
 }
 
+// refineEval replaces a static eval with the stored search score when the bound
+// shows that the score is closer to the truth. The entry's depth is irrelevant,
+// since any search beats a static eval.
+func (entry *TranspositionEntry) refineEval(ply int, staticEval eval.EvaluationScore) eval.EvaluationScore {
+	score := scoreFromTT(entry.Score, ply)
+	if isMateScore(score) {
+		return staticEval
+	}
+	switch entry.GetType() {
+	case EntryLowerBound:
+		return max(staticEval, score)
+	case EntryUpperBound:
+		return min(staticEval, score)
+	}
+	return score
+}
+
 func (m *searchState) storeTT(hash uint64, depth, ply int, originalAlpha, beta, bestScore eval.EvaluationScore, move board.Move) {
 	if m.transpositionTable == nil || m.cancelled {
 		return
