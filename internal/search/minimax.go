@@ -20,6 +20,7 @@ type searchState struct {
 	config    Config
 	done      <-chan struct{}
 	cancelled bool
+	rootDepth int
 	stats     Stats
 
 	zobristHistoryPly uint16

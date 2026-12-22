@@ -94,6 +94,15 @@ const (
 	// Late move pruning skips the remaining quiets once enough have been searched.
 	LMPMaxDepth = 5
 
+	// Singular extensions test the TT move from this depth on, when its entry
+	// is at most SingularTTDepthMargin plies shallower. The bound sits
+	// SingularMargin per ply of depth below the stored score. Extensions stop
+	// at SingularMaxPlyFactor times the iteration depth.
+	SingularMinDepth      = 7
+	SingularTTDepthMargin = 3
+	SingularMargin        = 2
+	SingularMaxPlyFactor  = 2
+
 	LMRMinDepth = 3
 	LMRMinMoves = 4
 )

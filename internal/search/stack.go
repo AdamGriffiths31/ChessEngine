@@ -14,6 +14,7 @@ type plyState struct {
 	killers    [2]killerMove
 	staticEval eval.EvaluationScore
 	pv         []board.Move
+	excluded   board.Move
 }
 
 // searchStack owns all per-ply storage for one engine.
@@ -31,6 +32,7 @@ func (s *searchStack) prepareStack(maxDepth int) {
 	for i := range s.plies {
 		p := &s.plies[i]
 		p.staticEval = noStaticEval
+		p.excluded = board.Move{}
 		width := max(limit-i, 0)
 		p.pv = moves[:0:width]
 		moves = moves[width:]
