@@ -272,9 +272,6 @@ func (m *searchState) searchMoves(n *nodeInfo, ttMove board.Move) eval.Evaluatio
 		}
 	}
 	if !hasLegal {
-		if n.excluded.IsValid() {
-			return n.alpha
-		}
 		return m.handleNoLegalMoves(n)
 	}
 	return m.finishMoves(n, searched, bestScore, bestMove)
@@ -506,6 +503,9 @@ func (m *searchState) recordCutoff(n *nodeInfo, move board.Move, legalMoveCount 
 }
 
 func (m *searchState) handleNoLegalMoves(n *nodeInfo) eval.EvaluationScore {
+	if n.excluded.IsValid() {
+		return n.alpha
+	}
 	if n.depth == 0 && !n.inCheck {
 		return n.stmEval
 	}
