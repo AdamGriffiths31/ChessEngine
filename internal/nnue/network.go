@@ -112,6 +112,9 @@ func NewEvaluator(net *Network) *Evaluator {
 	return e
 }
 
+// Clone returns an independent evaluator that shares the read-only network.
+func (e *Evaluator) Clone() eval.Evaluator { return NewEvaluator(e.net) }
+
 // NewDefaultEvaluator returns an evaluator for the built-in network.
 func NewDefaultEvaluator() *Evaluator {
 	return NewEvaluator(Default())

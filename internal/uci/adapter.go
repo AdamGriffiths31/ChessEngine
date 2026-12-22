@@ -220,6 +220,7 @@ func (ue *Engine) handleUCI() string {
 		"id name ChessEngine",
 		"id author Adam Griffiths",
 		"option name Hash type spin default 128 min 1 max 1024",
+		fmt.Sprintf("option name Threads type spin default 1 min 1 max %d", search.MaxThreads),
 		"option name Move Overhead type spin default 50 min 0 max 5000",
 		"option name Ponder type check default false",
 		"option name BookFile type string default " + book.Builtin,
@@ -297,7 +298,7 @@ func (ue *Engine) handleGo(ctx context.Context, params SearchParams, player move
 		pvString = strings.Join(pvMoves, " ")
 	}
 
-	infoMessage := FormatInfo(result.Stats.Depth, int(result.Score), result.Stats.NodesSearched, searchDuration, pvString)
+	infoMessage := FormatInfo(result.Stats.Depth, int(result.Score), result.Stats.TotalNodes(), searchDuration, pvString)
 	ue.send(infoMessage)
 
 	formattedBestMove := FormatBestMove(bestMoveUCI, ue.ponderMove(result))
@@ -471,6 +472,11 @@ func (ue *Engine) handleSetOption(args []string) string {
 		var hashSizeMB int
 		if _, err := fmt.Sscanf(value, "%d", &hashSizeMB); err == nil && hashSizeMB > 0 {
 			ue.searchEngine.SetTranspositionTableSize(hashSizeMB)
+		}
+	case "Threads":
+		var threads int
+		if _, err := fmt.Sscanf(value, "%d", &threads); err == nil {
+			ue.searchEngine.SetThreads(threads)
 		}
 	case "BookFile":
 		if value == emptyOptionValue {

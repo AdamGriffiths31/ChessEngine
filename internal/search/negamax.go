@@ -280,21 +280,21 @@ func (m *searchState) searchChild(n *nodeInfo, move board.Move, givesCheck bool,
 	return score
 }
 
-func (m *searchState) lookupTT(hash uint64) *TranspositionEntry {
+func (m *searchState) lookupTT(hash uint64) (TranspositionEntry, bool) {
 	if m.transpositionTable == nil {
-		return nil
+		return TranspositionEntry{}, false
 	}
 	m.stats.TTProbes++
 	entry, found := m.transpositionTable.Probe(hash)
 	if found {
 		m.stats.TTHits++
 	}
-	return entry
+	return entry, found
 }
 
 func (m *searchState) probeTT(hash uint64, depth, ply int, alpha, beta eval.EvaluationScore) (ttMove board.Move, score, alphaOut, betaOut eval.EvaluationScore, done bool) {
-	entry := m.lookupTT(hash)
-	if entry == nil {
+	entry, found := m.lookupTT(hash)
+	if !found {
 		return ttMove, 0, alpha, beta, false
 	}
 	ttMove = entry.GetMove()

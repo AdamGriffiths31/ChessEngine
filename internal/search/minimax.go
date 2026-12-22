@@ -24,6 +24,9 @@ type searchState struct {
 
 	zobristHistoryPly uint16
 	repetitionRootPly uint16
+
+	// depthOffset is how many iterations a helper thread skips at the start.
+	depthOffset int
 }
 
 // MinimaxEngine implements negamax search. Opening book probing is not part of
@@ -37,6 +40,9 @@ type MinimaxEngine struct {
 	seeCalculator      *eval.SEECalculator
 	searchStack
 	zobristHistory [MaxGamePly]uint64
+
+	threads int
+	helpers []*MinimaxEngine
 }
 
 // NewMinimaxEngine creates a search engine that evaluates with the built-in network.
@@ -73,7 +79,24 @@ func (m *MinimaxEngine) FindBestMove(ctx context.Context, b *board.Board, player
 		defer cancel()
 	}
 
-	state := searchState{MinimaxEngine: m, board: b, config: config, done: ctx.Done()}
+	startTime := time.Now()
+
+	if m.transpositionTable != nil {
+		m.transpositionTable.IncrementAge()
+	}
+
+	stopHelpers := m.startHelpers(ctx, b, player, config, startTime)
+	defer stopHelpers()
+
+	state := m.newSearchState(ctx, b, config)
+	result := state.runIterativeDeepening(ctx, player, startTime)
+	result.Stats.HelperNodes = stopHelpers()
+	result.Stats.Time = time.Since(startTime)
+	return result
+}
+
+func (m *MinimaxEngine) newSearchState(ctx context.Context, b *board.Board, config Config) *searchState {
+	state := &searchState{MinimaxEngine: m, board: b, config: config, done: ctx.Done()}
 
 	b.SetHashUpdater(m)
 	b.InitializeHashFromPosition(m.zobrist.HashPosition)
@@ -83,21 +106,14 @@ func (m *MinimaxEngine) FindBestMove(ctx context.Context, b *board.Board, player
 		history = []uint64{b.GetHash()}
 	}
 	state.seedRepetitionHistory(history)
-
-	startTime := time.Now()
-
-	if m.transpositionTable != nil {
-		m.transpositionTable.IncrementAge()
-	}
-
 	m.historyTable.Age()
-
-	return state.runIterativeDeepening(ctx, player, startTime)
+	return state
 }
 
 // SetEvaluator sets the position evaluator
 func (m *MinimaxEngine) SetEvaluator(eval eval.Evaluator) {
 	m.evaluator = eval
+	m.helpers = nil
 }
 
 // SetTranspositionTableSize initializes the transposition table with the given size in MB
@@ -126,4 +142,5 @@ func (m *MinimaxEngine) ClearSearchState() {
 		m.transpositionTable.Clear()
 	}
 	m.historyTable.Clear()
+	m.helpers = nil
 }

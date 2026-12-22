@@ -30,7 +30,7 @@ type rootSearch struct {
 func (m *searchState) rootCandidates(player movegen.Player) []rootCandidate {
 	b := m.board
 	var ttMove board.Move
-	if entry := m.lookupTT(b.GetHash()); entry != nil {
+	if entry, found := m.lookupTT(b.GetHash()); found {
 		ttMove = entry.GetMove()
 	}
 	picker := m.fullMovePicker(player, 0, ttMove)
@@ -67,7 +67,7 @@ func (m *searchState) runIterativeDeepening(ctx context.Context, player movegen.
 	best := rs.moves[0].RootMove
 	stats := &m.stats
 	m.prepareStack(config.MaxDepth)
-	for depth := 1; depth <= config.MaxDepth; depth++ {
+	for depth := 1 + m.depthOffset; depth <= config.MaxDepth; depth++ {
 		if ctx.Err() != nil || rs.expired(config.MaxTime) || (config.MaxNodes > 0 && stats.NodesSearched >= config.MaxNodes) {
 			break
 		}
