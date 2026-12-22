@@ -39,8 +39,11 @@ const (
 	// NullMoveMinDepth is the shallowest remaining depth at which null-move
 	// pruning is tried.
 	NullMoveMinDepth = 3
-	// NullMoveDeepDepth is the depth at which the null-move reduction grows by one.
-	NullMoveDeepDepth = 6
+	// NullMoveReduction is the base null-move reduction.
+	NullMoveReduction = 3
+	// NullMoveDepthDivisor is how many plies of remaining depth add one more
+	// ply of null-move reduction.
+	NullMoveDepthDivisor = 3
 
 	// QDeltaMargin is added to the stand-pat eval and the victim's value. A
 	// capture is skipped when the total still falls below alpha.
@@ -70,8 +73,6 @@ func init() {
 
 // Search pruning and reduction parameters.
 const (
-	NullMoveReduction = 2
-
 	// LMR keeps full depth above HistoryHighThreshold, reduces by 2/3 above
 	// HistoryMedThreshold and by 4/3 below HistoryLowThreshold.
 	HistoryHighThreshold = 2000
