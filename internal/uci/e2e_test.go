@@ -2,6 +2,7 @@ package uci
 
 import (
 	"bytes"
+	"io"
 	"strings"
 	"testing"
 	"time"
@@ -9,6 +10,7 @@ import (
 	"github.com/AdamGriffiths31/ChessEngine/internal/board"
 	"github.com/AdamGriffiths31/ChessEngine/internal/game"
 	"github.com/AdamGriffiths31/ChessEngine/internal/movegen"
+	"github.com/AdamGriffiths31/ChessEngine/internal/search"
 )
 
 const e2eHardTimeout = 10 * time.Second
@@ -62,6 +64,25 @@ func TestEngine_EndToEndProtocolSession(t *testing.T) {
 
 	assertResponseOrder(t, lines)
 	assertBestMoveIsLegalAfterE2E4(t, lines)
+}
+
+func TestThreadsOptionStartsHelpers(t *testing.T) {
+	t.Parallel()
+	engine := NewUCIEngine()
+	engine.output = io.Discard
+	if got := engine.HandleCommand("uci"); !strings.Contains(got, "option name Threads type spin default 1 ") {
+		t.Errorf("uci does not offer Threads:\n%s", got)
+	}
+	engine.HandleCommand("setoption name BookFile value <empty>")
+	config := search.Config{MaxDepth: 10}
+	if got := engine.searchWithFallback(t.Context(), config, movegen.White).Stats.HelperNodes; got != 0 {
+		t.Errorf("default search used helpers: %d nodes", got)
+	}
+	engine.HandleCommand("setoption name Threads value 2")
+	engine.HandleCommand("ucinewgame")
+	if got := engine.searchWithFallback(t.Context(), config, movegen.White).Stats.HelperNodes; got == 0 {
+		t.Error("Threads 2 searched no helper nodes")
+	}
 }
 
 func assertResponseOrder(t *testing.T, lines []string) {

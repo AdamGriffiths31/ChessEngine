@@ -1,6 +1,7 @@
 package search
 
 import (
+	"sync/atomic"
 	"unsafe"
 
 	"github.com/AdamGriffiths31/ChessEngine/internal/board"
@@ -51,7 +52,7 @@ func scoreFromTT(score eval.EvaluationScore, ply int) eval.EvaluationScore {
 	return scoreToTT(score, -ply)
 }
 
-// TranspositionEntry represents a single entry in the transposition table.
+// TranspositionEntry is the unpacked copy of one table slot.
 type TranspositionEntry struct {
 	Hash     uint64
 	Move     uint32
@@ -59,9 +60,34 @@ type TranspositionEntry struct {
 	DepthAge uint8
 }
 
-// TranspositionTable implements a hash table for storing search results
+// ttSlot holds one entry as two words, so several threads can share the table
+// without locks. key is the hash XORed with data: if two threads write a slot
+// at once and leave one's key with the other's data, the entry decodes to a
+// hash that no probe is looking for.
+type ttSlot struct {
+	key, data uint64
+}
+
+func (s *ttSlot) load() TranspositionEntry {
+	key, data := atomic.LoadUint64(&s.key), atomic.LoadUint64(&s.data)
+	return TranspositionEntry{
+		Hash:     key ^ data,
+		Move:     uint32(data),
+		Score:    eval.EvaluationScore(data >> 32),
+		DepthAge: uint8(data >> 48),
+	}
+}
+
+func (s *ttSlot) store(e TranspositionEntry) {
+	data := uint64(e.Move) | uint64(uint16(e.Score))<<32 | uint64(e.DepthAge)<<48
+	atomic.StoreUint64(&s.key, e.Hash^data)
+	atomic.StoreUint64(&s.data, data)
+}
+
+// TranspositionTable implements a hash table for storing search results. The
+// slots may be shared between threads; the counters and age belong to one.
 type TranspositionTable struct {
-	table                       []TranspositionEntry
+	table                       []ttSlot
 	mask                        uint64
 	hits, misses                uint64
 	collisions, secondBucketUse uint64
@@ -71,7 +97,7 @@ type TranspositionTable struct {
 
 // NewTranspositionTable creates a new transposition table with the given size in MB
 func NewTranspositionTable(sizeMB int) *TranspositionTable {
-	entrySize := uint64(unsafe.Sizeof(TranspositionEntry{}))
+	entrySize := uint64(unsafe.Sizeof(ttSlot{}))
 	numEntries := (uint64(sizeMB) * 1024 * 1024) / entrySize
 
 	size := uint64(1)
@@ -80,9 +106,14 @@ func NewTranspositionTable(sizeMB int) *TranspositionTable {
 	}
 
 	return &TranspositionTable{
-		table: make([]TranspositionEntry, size),
+		table: make([]ttSlot, size),
 		mask:  size - 1,
 	}
+}
+
+// share returns a view of the same slots with its own counters, for another thread.
+func (tt *TranspositionTable) share() *TranspositionTable {
+	return &TranspositionTable{table: tt.table, mask: tt.mask, age: tt.age}
 }
 
 // Clear clears all entries in the transposition table
@@ -148,63 +179,55 @@ func unpackMove(packed uint32) board.Move {
 func (tt *TranspositionTable) Store(hash uint64, depth int, score eval.EvaluationScore,
 	entryType EntryType, bestMove board.Move) {
 
-	first := &tt.table[hash&tt.mask]
-	second := &tt.table[(hash+1)&tt.mask]
+	firstSlot, secondSlot := &tt.table[hash&tt.mask], &tt.table[(hash+1)&tt.mask]
+	first, second := firstSlot.load(), secondSlot.load()
 
-	target := second
+	useFirst := false
 	switch {
 	case first.Hash == hash:
-		target = first
+		useFirst = true
 	case second.Hash == hash:
 	case first.Hash == 0:
-		target = first
+		useFirst = true
 	case second.Hash == 0:
 		tt.collisions++
 	default:
 		tt.collisions += 2
-		if tt.keepValue(first) <= tt.keepValue(second) {
-			target = first
-		}
+		useFirst = tt.keepValue(first) <= tt.keepValue(second)
 	}
 
-	if target.Hash == hash && depth < target.GetDepth() {
-		tt.refreshAge(target)
+	slot, old := secondSlot, second
+	if useFirst {
+		slot, old = firstSlot, first
+	}
+
+	if old.Hash == hash && depth < old.GetDepth() {
+		oldDepth, oldType, _ := unpackDepthAge(old.DepthAge)
+		old.DepthAge = packDepthAge(oldDepth, oldType, tt.age&3)
+		slot.store(old)
 		return
 	}
 
-	tt.storeEntry(target, hash, depth, score, entryType, bestMove)
+	entry := TranspositionEntry{Hash: hash, Move: old.Move, Score: score, DepthAge: packDepthAge(depth, entryType, tt.age&3)}
+	if old.Hash != hash || bestMove.IsValid() {
+		entry.Move = packMove(bestMove)
+	}
+	slot.store(entry)
 	tt.totalStores++
-	if target == second {
+	if !useFirst {
 		tt.secondBucketUse++
 	}
 }
 
-func (tt *TranspositionTable) storeEntry(entry *TranspositionEntry, hash uint64, depth int,
-	score eval.EvaluationScore, entryType EntryType, bestMove board.Move) {
-	currentAge := tt.age & 3
-
-	if entry.Hash != hash || bestMove.IsValid() {
-		entry.Move = packMove(bestMove)
-	}
-	entry.Hash = hash
-	entry.Score = score
-	entry.DepthAge = packDepthAge(depth, entryType, currentAge)
-}
-
-func (tt *TranspositionTable) refreshAge(entry *TranspositionEntry) {
-	depth, entryType, _ := unpackDepthAge(entry.DepthAge)
-	entry.DepthAge = packDepthAge(depth, entryType, tt.age&3)
-}
-
-func (tt *TranspositionTable) keepValue(entry *TranspositionEntry) int {
+func (tt *TranspositionTable) keepValue(entry TranspositionEntry) int {
 	depth, _, age := unpackDepthAge(entry.DepthAge)
 	return depth - ttAgePenalty*int((tt.age-age)&3)
 }
 
 // Probe looks up a position in the transposition table using two-bucket collision resolution
-func (tt *TranspositionTable) Probe(hash uint64) (*TranspositionEntry, bool) {
+func (tt *TranspositionTable) Probe(hash uint64) (TranspositionEntry, bool) {
 	for _, index := range [2]uint64{hash & tt.mask, (hash + 1) & tt.mask} {
-		entry := &tt.table[index]
+		entry := tt.table[index].load()
 		if entry.Hash != 0 && entry.Hash == hash {
 			if (hash & 0xFF) == 0 {
 				tt.hits += 256
@@ -216,23 +239,23 @@ func (tt *TranspositionTable) Probe(hash uint64) (*TranspositionEntry, bool) {
 	if (hash & 0xFF) == 0 {
 		tt.misses += 256
 	}
-	return nil, false
+	return TranspositionEntry{}, false
 }
 
 // GetDepth extracts depth from a transposition entry
-func (entry *TranspositionEntry) GetDepth() int {
+func (entry TranspositionEntry) GetDepth() int {
 	depth, _, _ := unpackDepthAge(entry.DepthAge)
 	return depth
 }
 
 // GetType extracts the entry type from a transposition entry
-func (entry *TranspositionEntry) GetType() EntryType {
+func (entry TranspositionEntry) GetType() EntryType {
 	_, entryType, _ := unpackDepthAge(entry.DepthAge)
 	return entryType
 }
 
 // GetMove extracts the move from a transposition entry
-func (entry *TranspositionEntry) GetMove() board.Move {
+func (entry TranspositionEntry) GetMove() board.Move {
 	return unpackMove(entry.Move)
 }
 
@@ -260,7 +283,7 @@ func (tt *TranspositionTable) Stats() TTStats {
 	}
 }
 
-func (entry *TranspositionEntry) applyBounds(ply int, alpha, beta eval.EvaluationScore) (eval.EvaluationScore, eval.EvaluationScore, eval.EvaluationScore, bool) {
+func (entry TranspositionEntry) applyBounds(ply int, alpha, beta eval.EvaluationScore) (eval.EvaluationScore, eval.EvaluationScore, eval.EvaluationScore, bool) {
 	ttScore := scoreFromTT(entry.Score, ply)
 	switch entry.GetType() {
 	case EntryExact:

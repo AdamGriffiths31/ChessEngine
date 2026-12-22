@@ -51,7 +51,7 @@ func (ue *Engine) logMove(m moveLog) {
 	stats := m.result.Stats
 	var nps int64
 	if secs := m.elapsed.Seconds(); secs > 0 {
-		nps = int64(float64(stats.NodesSearched) / secs)
+		nps = int64(float64(stats.TotalNodes()) / secs)
 	}
 
 	side := "black"
@@ -69,7 +69,7 @@ func (ue *Engine) logMove(m moveLog) {
 		slog.String("ponder", m.ponder),
 		slog.Int("score_cp_stm", int(m.result.Score)),
 		slog.Int("depth", stats.Depth),
-		slog.Int64("nodes", stats.NodesSearched),
+		slog.Int64("nodes", stats.TotalNodes()),
 		slog.Int64("nps", nps),
 		slog.Int64("elapsed_ms", m.elapsed.Milliseconds()),
 		slog.Int64("budget_ms", m.budget.Milliseconds()),

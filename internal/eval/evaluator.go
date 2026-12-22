@@ -32,6 +32,9 @@ func NewEvaluator() *StandardEvaluator {
 	return &StandardEvaluator{}
 }
 
+// Clone returns an independent evaluator.
+func (e *StandardEvaluator) Clone() Evaluator { return NewEvaluator() }
+
 // Evaluate returns the evaluation from White's perspective.
 // Positive values favor White, negative values favor Black.
 func (e *StandardEvaluator) Evaluate(b *board.Board) EvaluationScore {

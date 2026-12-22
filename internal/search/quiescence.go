@@ -21,7 +21,7 @@ func (m *searchState) quiescence(player movegen.Player, alpha, beta eval.Evaluat
 	}
 
 	hash := b.GetHash()
-	if entry := m.lookupTT(hash); entry != nil {
+	if entry, found := m.lookupTT(hash); found {
 		var score eval.EvaluationScore
 		var done bool
 		score, alpha, beta, done = entry.applyBounds(ply, alpha, beta)
