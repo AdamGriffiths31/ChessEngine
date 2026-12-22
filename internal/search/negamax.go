@@ -133,9 +133,7 @@ func (m *searchState) searchMoves(n *nodeInfo, ttMove board.Move) eval.Evaluatio
 	}
 	picker := m.newMovePicker(n, ttMove)
 	defer movegen.ReleaseMoveList(picker.list)
-	frame := &m.plies[n.ply]
-	frame.quiets = frame.quiets[:0]
-	searched := 0
+	searched, quiets := 0, 0
 	hasLegal := false
 	for !m.cancelled {
 		move, ok := picker.next(m)
@@ -143,7 +141,7 @@ func (m *searchState) searchMoves(n *nodeInfo, ttMove board.Move) eval.Evaluatio
 			break
 		}
 
-		givesCheck, counter := m.classifyMove(n, move, alpha, len(frame.quiets))
+		givesCheck, counter := m.classifyMove(n, move, alpha, quiets)
 		if counter != nil {
 			// Quiescence needs one legal move. Full search needs one searched
 			// move before it can skip legality checks on later quiets.
@@ -163,7 +161,6 @@ func (m *searchState) searchMoves(n *nodeInfo, ttMove board.Move) eval.Evaluatio
 			continue
 		}
 		hasLegal = true
-		frame.moveKey = int16(continuationKey(move))
 
 		if qsearch {
 			if capturesOnly && move.IsCapture && m.seeCalculator.SEE(b, move) < QSEEPruneThreshold {
@@ -189,7 +186,7 @@ func (m *searchState) searchMoves(n *nodeInfo, ttMove board.Move) eval.Evaluatio
 		b.UnmakeMove(undo)
 		m.removeHistory()
 		if move.IsQuiet() {
-			frame.quiets = append(frame.quiets, move)
+			quiets++
 		}
 		if score > bestScore {
 			bestScore, bestMove = score, move
@@ -200,7 +197,7 @@ func (m *searchState) searchMoves(n *nodeInfo, ttMove board.Move) eval.Evaluatio
 				m.storePV(n.ply, move)
 			}
 			if alpha >= n.beta {
-				m.recordCutoff(n, move, searched, bestScore, frame.quiets)
+				m.recordCutoff(n, move, searched, bestScore, picker.earlierMoves())
 				return n.beta
 			}
 		}
@@ -357,7 +354,6 @@ func (m *searchState) tryNullMove(n *nodeInfo) (score eval.EvaluationScore, done
 	m.stats.NullMoves++
 
 	nullUndo := b.MakeNullMove()
-	m.plies[n.ply].moveKey = noContinuation
 
 	nullScore := -m.negamax(oppositePlayer(n.player), n.depth-1-nullReduction, -n.beta, -n.beta+1, n.ply+1, false)
 
@@ -411,24 +407,19 @@ func (m *searchState) tryRazoring(n *nodeInfo) (score eval.EvaluationScore, done
 	return 0, false
 }
 
-// recordCutoff rewards the cutoff move and penalizes the other quiets searched
-// at this node. Moves that were pruned or illegal were never searched, so they
-// are left alone.
-func (m *searchState) recordCutoff(n *nodeInfo, move board.Move, legalMoveCount int, bestScore eval.EvaluationScore, quiets []board.Move) {
+func (m *searchState) recordCutoff(n *nodeInfo, move board.Move, legalMoveCount int, bestScore eval.EvaluationScore, tried []board.Move) {
 	m.stats.recordMoveCutoff(legalMoveCount)
 
 	if !move.IsCapture {
 		m.plies[n.ply].storeKiller(move)
 		m.historyTable.Bonus(move, n.depth)
-		m.updateContinuation(move, n.ply, int32(n.depth*n.depth))
 	}
-	for i := range quiets {
-		earlier := &quiets[i]
-		if sameMove(earlier, &move) {
+	for j := range tried {
+		earlier := &tried[j]
+		if !earlier.IsQuiet() || sameMove(earlier, &move) {
 			continue
 		}
 		m.historyTable.Malus(*earlier, n.depth)
-		m.updateContinuation(*earlier, n.ply, -int32(n.depth*n.depth))
 	}
 
 	if m.transpositionTable != nil && !m.cancelled {
@@ -461,7 +452,7 @@ func (m *searchState) calculateLMRReduction(n *nodeInfo, legalMoveCount int, giv
 
 	reduction := LMRTable[min(n.depth, lmrTableDepths-1)][min(legalMoveCount, lmrTableMoves-1)]
 
-	historyScore := m.quietHistory(move, n.ply)
+	historyScore := m.historyTable.GetHistoryScore(move)
 	switch {
 	case historyScore > HistoryHighThreshold:
 		return 0

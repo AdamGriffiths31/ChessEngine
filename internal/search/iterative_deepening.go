@@ -161,7 +161,6 @@ func (m *searchState) searchRootMoves(rs *rootSearch, depth int, alpha, beta eva
 
 		searched++
 		m.addHistory(m.board.GetHash())
-		m.plies[0].moveKey = int16(continuationKey(move))
 		m.plies[1].clearPV()
 		score := m.searchChild(&n, move, false, searched, alpha)
 		m.board.UnmakeMove(undo)

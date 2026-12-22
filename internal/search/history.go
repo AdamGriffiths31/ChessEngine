@@ -6,8 +6,7 @@ import (
 
 const (
 	// HistoryMaxScore scales each history update:
-	// entry += bonus - entry*|bonus|/HistoryMaxScore, which keeps entries
-	// within ±HistoryMaxScore.
+	// entry += bonus - entry*bonus/HistoryMaxScore.
 	HistoryMaxScore = 16384
 
 	// HistoryDecayFactor halves all entries once per search.
@@ -36,7 +35,7 @@ func (h *HistoryTable) Malus(move board.Move, depth int) {
 
 func (h *HistoryTable) apply(move board.Move, bonus int32) {
 	entry := h.entry(move)
-	*entry += bonus - (*entry*abs32(bonus))/HistoryMaxScore
+	*entry += bonus - (*entry*bonus)/HistoryMaxScore
 }
 
 func (h *HistoryTable) entry(move board.Move) *int32 {

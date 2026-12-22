@@ -13,11 +13,7 @@ type plyState struct {
 	scores     []int
 	killers    [2]killerMove
 	staticEval eval.EvaluationScore
-	// moveKey is the continuation key of the move being searched at this ply.
-	moveKey int16
-	// quiets holds the quiet moves searched so far at this ply.
-	quiets []board.Move
-	pv     []board.Move
+	pv         []board.Move
 }
 
 // searchStack owns all per-ply storage for one engine.
