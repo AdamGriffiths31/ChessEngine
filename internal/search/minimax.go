@@ -109,6 +109,14 @@ func (m *MinimaxEngine) SetTranspositionTableSize(sizeMB int) {
 	m.transpositionTable = NewTranspositionTable(sizeMB)
 }
 
+// TranspositionTableEntries returns the allocated entry count, or 0 when no table is set.
+func (m *MinimaxEngine) TranspositionTableEntries() int {
+	if m.transpositionTable == nil {
+		return 0
+	}
+	return len(m.transpositionTable.table)
+}
+
 // TTStats returns aggregated transposition table statistics if a
 // transposition table is configured; otherwise it returns the zero value.
 func (m *MinimaxEngine) TTStats() TTStats {

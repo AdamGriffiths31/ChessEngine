@@ -35,7 +35,7 @@ An SPRT plays two engine builds against each other until the result is statistic
      -tc 1+0.05 -games 4000 -concurrency 8 -elo0 0 -elo1 5 > <scratch>/sprt.log 2>&1
    ```
 
-   This takes over an hour. Set `-concurrency` to about half the logical cores.
+   The example uses bounds `[0, 5]`. The `bench sprt` defaults are `[0, 2]`. A full 4000-game run at this time control takes over an hour. Set `-concurrency` to about half the logical cores.
 
 4. **Read the result:**
 
@@ -54,8 +54,8 @@ An SPRT plays two engine builds against each other until the result is statistic
 
 | Result | Meaning |
 |--------|---------|
-| `H1 accepted` | Dev is stronger |
-| `H0 accepted` | Dev is not stronger |
+| `H1 accepted (improvement)` | Dev beat the upper Elo bound |
+| `H0 accepted (no improvement)` | Dev failed the lower Elo bound |
 | `inconclusive (games cap reached)` | Neither bound was crossed, so the Elo estimate is only a hint |
 
 An interval clear of 0 with a high LOS is probably real. An interval straddling 0 with LOS near 50% is noise.

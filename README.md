@@ -10,14 +10,13 @@ The engine plays on Lichess as the bot account [GolangChessBot](https://lichess.
 [lichess-bot](https://github.com/lichess-bot-devs/lichess-bot). While it runs, it challenges other bots, accepts
 challenges, and plays rated and casual games.
 
-Current bullet rating: about 2487 (November 2026).
+Current bullet rating: about 2487, provisional after 24 games, December 2026.
 
 ### What the bot does
 
 - One setting chooses rated games, casual games, or a mix of both.
 - A Polyglot opening book built into the engine plays the opening moves, so those moves cost almost no clock time.
-- Every search writes a JSON log entry with the depth, nodes, score, principal variation, best move at each iteration,
-  and the reason the search stopped.
+- When `CHESS_DEBUG_LOG` is set, every search writes a JSON log entry. The entry records depth, nodes, score, principal variation, the best move at each iteration, and why the search stopped. `tools/lichess/run.ps1` sets that variable.
 - [`review_log.py`](tools/lichess/review_log.py) replays the log against Stockfish and flags the moves that lost the
   most centipawns, next to the engine's own score at each depth.
 
@@ -51,7 +50,7 @@ Current bullet rating: about 2487 (November 2026).
 
 - NNUE built into the binary, with 768 inputs, a 256-neuron hidden layer for each side and SCReLU activation
 - An accumulator that adds and subtracts only the pieces that changed since the last evaluation
-- SIMD kernels for the hidden layer and output, compiled when `GOEXPERIMENT=simd` is set. On amd64 they run only when the CPU has AVX2; otherwise the scalar kernels are used
+- SIMD kernels for the hidden layer and output, compiled when `GOEXPERIMENT=simd` is set. On amd64 they run only when the CPU has AVX2. Otherwise the scalar kernels run.
 - The hand-written evaluation as a fallback, selected with the UCI option `EvalFile=hce`
 - Training pipeline: self-play data generation (`cmd/datagen`), packing into binary records (`cmd/nnuepack`) and a
   CPU trainer (`cmd/nnuetrain`)
@@ -64,7 +63,7 @@ Current bullet rating: about 2487 (November 2026).
 - Two-bucket transposition table that evicts the older, shallower entry
 - Moves packed from 80 to 32 bits in the transposition table
 - Pawn hash table that caches pawn structure scores
-- Lazy evaluation, which skips pawn and king terms above 1000cp and piece activity above 500cp
+- Lazy evaluation. If the material and piece-square score is above 1000cp in absolute value, evaluation returns that score. Otherwise it adds pawn and king terms, and it adds piece activity only when the score is still below 500cp
 - Transposition table statistics sampled on every 256th hash value
 
 ## Architecture
@@ -109,8 +108,8 @@ internal/
 ### UCI mode (chess GUIs)
 
 ```bash
-# Build UCI executable. GOEXPERIMENT=simd selects the SIMD kernels for the
-# built-in NNUE; without it the network runs about 3.7x slower.
+# Build the UCI executable. GOEXPERIMENT=simd selects the SIMD kernels for the
+# built-in NNUE. Without it the network uses the scalar kernels.
 GOEXPERIMENT=simd go build -o chessengine-uci ./cmd/uci
 
 # Use with chess GUIs like Arena, ChessBase, or Cute Chess
@@ -123,18 +122,19 @@ file, and `hce` selects the hand-written evaluation.
 ### Benchmarking
 
 ```bash
-# Build the bench multi-tool (sts/profile/sprt/mates subcommands)
+# Build the bench multi-tool. GOEXPERIMENT is a compile flag, so set it on
+# the build. A later ./bench run keeps the SIMD kernels without the variable.
 GOEXPERIMENT=simd go build -o bench ./cmd/bench
 
 # Standard STS run: depth 999, 5 seconds, the first 10 positions of each
 # STS file, and one row appended to tools/results/sts_history.md
-GOEXPERIMENT=simd ./bench sts -depth 999 -timeout 5 -max 10 -history tools/results/sts_history.md testdata/STS*.epd
+./bench sts -depth 999 -timeout 5 -max 10 -history tools/results/sts_history.md testdata/STS*.epd
 
-# One file, no history row
+# One file, no history row. Default depth is 5.
 ./bench sts -timeout 5 -max 100 testdata/STS1.epd
 
-# Run the matetrack mate-finding suite (testdata/matetrack.epd, not tracked:
-# download matetrack.epd from github.com/vondele/matetrack, GPL-3.0)
+# Run the matetrack mate-finding suite. testdata/matetrack.epd is not tracked.
+# Download matetrack.epd from github.com/vondele/matetrack, GPL-3.0.
 ./bench mates -time 200ms -concurrency 8
 
 # Run CPU and memory profiling. -hce profiles the hand-written evaluation.
@@ -144,8 +144,8 @@ GOEXPERIMENT=simd ./bench sts -depth 999 -timeout 5 -max 10 -history tools/resul
 ### Training a network
 
 ```bash
-# Generate self-play positions that the built-in network scores. -eval takes a
-# network file or hce instead. A rerun with the same -out resumes the file.
+# Generate self-play positions. Search uses the built-in network unless
+# -eval names a network file or hce. A rerun with the same -out resumes the file.
 GOEXPERIMENT=simd go build -o datagen ./cmd/datagen
 ./datagen -positions 60000000 -nodes 2500 -out data.txt
 
@@ -184,7 +184,7 @@ compares two saves with [benchstat](https://pkg.go.dev/golang.org/x/perf/cmd/ben
 
 ### Test suite
 
-- Perft tests that check move generation at depths 1-6
+- Perft tests that check move generation. The recorded positions go to depth 6. Local `go test` runs through depth 5. Push CI caps the run at depth 4. The nightly job runs depth 5.
 - Integration tests for the UCI protocol and game flow
 - Strategic Test Suite (STS) with 600 positions that test positional evaluation
 - EPD support for custom test position files
@@ -197,46 +197,47 @@ compares two saves with [benchstat](https://pkg.go.dev/golang.org/x/perf/cmd/ben
 
 ### Run tests
 
-Pull requests and pushes to `main` run `go build`, `go vet`, and `go test -race` twice, once with `GOEXPERIMENT=simd` and once without, plus `gofmt -s -l .` and golangci-lint (also both ways) with `.golangci.yml`. The module toolchain is Go 1.27. `make` exports `GOEXPERIMENT=simd`, so its binaries and benchmarks use the SIMD kernels. A plain `go build` without the variable still compiles and uses the scalar kernels.
+Pull requests and pushes to `main` run `go build`, `go vet`, and `go test -race -timeout 15m` twice, once with `GOEXPERIMENT=simd` and once without. They also run `gofmt -s -l .` and golangci-lint with `.golangci.yml`. Lint runs both with and without `GOEXPERIMENT=simd`. Push CI sets `PERFT_MAX_DEPTH=4`. A nightly job reruns the SIMD race tests when `main` has moved. That job uses the default perft cap of 5. The module toolchain is Go 1.27. `make` exports `GOEXPERIMENT=simd`, so its binaries and benchmarks use the SIMD kernels. A plain `go build` without the variable still compiles and uses the scalar kernels.
 
 ```bash
 # Run all tests. Run them again without GOEXPERIMENT=simd to cover the scalar kernels.
 GOEXPERIMENT=simd go test ./...
 
 # Run tests with coverage
-go test -v -race -coverprofile=coverage.out ./...
+GOEXPERIMENT=simd go test -v -race -coverprofile=coverage.out ./...
 
 # Run performance benchmarks
-go test -bench=. ./...
+GOEXPERIMENT=simd go test -bench=. ./...
 
 # Validate move generation with Perft
-go test -run TestPerft ./internal/movegen
+GOEXPERIMENT=simd go test -run TestPerft ./internal/movegen
 ```
 
 ## Performance
 
 ### Search performance
 
-- Node rate: about 1.4M nodes/second in recent STS runs with the network, on the development machine
-- Search depth: typically 8-12 ply at tournament time controls
-- Memory: 128MB transposition table by default (set with the UCI `Hash` option), about 256KB for the pawn hash table
-- Transposition table hit rate: about 70-80% in middlegame positions
+- Node rate: about 1.4M nodes/second in the last recorded STS run with the network, on the development machine
+- Search depth: the last recorded STS run averaged depth 17 at 5 seconds a move
+- Memory: the UCI `Hash` option defaults to 128MB. The pawn hash table is about 256KB
 
 ### Engine strength
 
-- Lichess bullet rating: about 2487 (see [Live on Lichess](#live-on-lichess))
-- STS score: 510/600 (85%), STS rating about 3210, from 10 positions per file across STS1-6 at 5 seconds a move
+- Lichess bullet rating: about 2487, provisional. See [Live on Lichess](#live-on-lichess)
+- STS score: the last recorded standard run is 510/600, 85%, STS rating about 3210, at commit `6fbd3a4` on 6 November 2026. Later commits have no STS row yet. See [sts_history.md](tools/results/sts_history.md)
 
 ## Technical details
 
 ### Search algorithm
 
 - Iterative deepening with time management
-- Principal variation search (PVS)
+- Principal variation search
 - Late move reductions from a pre-calculated table, adjusted by history scores
 - Aspiration windows that widen on a fail high or fail low
-- Null move pruning with R of 2 or 3, depending on depth
+- Null move pruning with a reduction of 2, or 3 from depth 6
+- Reverse futility pruning through depth 6
 - Razoring at depth 1 with a 125cp margin
+- Futility pruning and late move pruning on quiet moves
 - Check extensions
 - Quiescence search with delta pruning and SEE capture filtering
 
@@ -266,8 +267,8 @@ it:
 - Knight outposts on defended squares in enemy territory
 - Bishop pair bonus
 - Rook bonuses for open files and the 7th rank
-- Passed pawn bonuses that grow exponentially with rank
-- Lazy evaluation with early cutoffs
+- Passed pawn bonuses that grow with rank
+- Lazy evaluation that returns early when the material and piece-square score is already large
 
 ## Performance history
 
