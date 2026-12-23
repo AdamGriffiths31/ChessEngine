@@ -58,7 +58,6 @@ func (m *MinimaxEngine) startHelpers(ctx context.Context, b *board.Board, player
 	for i, helper := range m.helpers {
 		helper.transpositionTable = m.transpositionTable.share()
 		helper.searching = m.searching
-		helper.extraReduction = (i + 1) % 2
 		helperBoard := *b
 		wg.Go(func() {
 			// A panic here would end the process, out of reach of the

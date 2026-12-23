@@ -46,9 +46,6 @@ type MinimaxEngine struct {
 
 	// searching is shared by the threads of one search, and nil with one thread.
 	searching *searchingTable
-	// extraReduction is added to every late move reduction. Half the helpers
-	// use it to look deeper at fewer moves than the main thread does.
-	extraReduction int
 }
 
 // NewMinimaxEngine creates a search engine that evaluates with the built-in network.
