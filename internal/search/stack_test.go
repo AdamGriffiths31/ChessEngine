@@ -55,16 +55,10 @@ func TestStackReuse(t *testing.T) {
 	p.orderBuffer(3)[0] = 42
 	p.staticEval = 10
 	m.storePV(2, b)
-	m.storePV(MaxSearchPly-1, a)
 	m.plies[3].orderBuffer(3)[0] = 7
 	if m.plies[3].isKillerMove(a) || p.scores[0] != 42 {
 		t.Fatal("neighboring plies share move ordering state")
 	}
-	m.resetPV()
-	if len(p.pv) != 0 || p.staticEval != 10 {
-		t.Fatal("iteration reset must clear only the PV")
-	}
-	m.storePV(2, b)
 	m.prepareStack(1)
 	if !p.isKillerMove(a) || cap(p.scores) < 3 || p.staticEval != noStaticEval || len(p.pv) != 0 {
 		t.Fatal("incorrect state after starting a new search")

@@ -54,8 +54,8 @@ func NewMinimaxEngine() *MinimaxEngine {
 	return &MinimaxEngine{
 		evaluator:     nnue.NewDefaultEvaluator(),
 		zobrist:       book.GetPolyglotHash(),
-		historyTable:  NewHistoryTable(),
-		seeCalculator: eval.NewSEECalculator(),
+		historyTable:  &HistoryTable{},
+		seeCalculator: &eval.SEECalculator{},
 	}
 }
 
@@ -103,7 +103,7 @@ func (m *MinimaxEngine) newSearchState(ctx context.Context, b *board.Board, conf
 	state := &searchState{MinimaxEngine: m, board: b, config: config, done: ctx.Done()}
 
 	b.SetHashUpdater(m)
-	b.InitializeHashFromPosition(m.zobrist.HashPosition)
+	b.SetHash(m.zobrist.HashPosition(b))
 
 	history := config.RepetitionHistory
 	if len(history) == 0 {

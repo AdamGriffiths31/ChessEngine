@@ -80,30 +80,14 @@ type Board struct {
 }
 
 // LightSquares and DarkSquares are the masks of each square color.
-var (
-	LightSquares Bitboard
-	DarkSquares  Bitboard
+const (
+	LightSquares Bitboard = 0x55AA55AA55AA55AA
+	DarkSquares  Bitboard = 0xAA55AA55AA55AA55
 )
 
-func init() {
-	for rank := range 8 {
-		for file := range 8 {
-			square := FileRankToSquare(file, rank)
-			if (file+rank)%2 == 0 {
-				DarkSquares = DarkSquares.SetBit(square)
-			} else {
-				LightSquares = LightSquares.SetBit(square)
-			}
-		}
-	}
-}
-
-// NewBoard creates an empty chess board
+// NewBoard creates an empty chess board with no castling rights
 func NewBoard() *Board {
-	board := &Board{
-		castlingRights: allCastlingRights,
-		fullMoveNumber: 1,
-	}
+	board := &Board{fullMoveNumber: 1}
 	for i := range board.Mailbox {
 		board.Mailbox[i] = Empty
 	}
@@ -118,11 +102,6 @@ func (b *Board) GetHash() uint64 {
 // SetHash sets the current zobrist hash
 func (b *Board) SetHash(hash uint64) {
 	b.currentHash = hash
-}
-
-// UpdateHash updates the hash incrementally by XORing with the given value
-func (b *Board) UpdateHash(delta uint64) {
-	b.currentHash ^= delta
 }
 
 // GetMaterialScore returns the incremental material score from White's perspective.
@@ -153,22 +132,6 @@ func (b *Board) updateEvalScoresForPiece(square int, oldPiece, newPiece Piece) {
 		b.materialScore += int(score.material)
 		b.pstScore += int(score.pst)
 		b.pstScoreEG += int(score.pstEndgame)
-	}
-}
-
-// InitializeHashFromPosition sets the hash from a full calculation.
-func (b *Board) InitializeHashFromPosition(hashFunc func(*Board) uint64) {
-	b.currentHash = hashFunc(b)
-}
-
-// InitializeEvalScoresFromPosition recomputes the incremental material and
-// PST scores from the pieces on the board.
-func (b *Board) InitializeEvalScoresFromPosition() {
-	b.materialScore = 0
-	b.pstScore = 0
-	b.pstScoreEG = 0
-	for square, piece := range &b.Mailbox {
-		b.updateEvalScoresForPiece(square, Empty, piece)
 	}
 }
 
@@ -222,20 +185,8 @@ var (
 func buildPieceIndexes() [256]int8 {
 	var indexes [256]int8
 	for i := range indexes {
-		indexes[i] = -1
+		indexes[i] = int8(PieceToBitboardIndex(Piece(i)))
 	}
-	indexes[WhitePawn] = WhitePawnIndex
-	indexes[WhiteRook] = WhiteRookIndex
-	indexes[WhiteKnight] = WhiteKnightIndex
-	indexes[WhiteBishop] = WhiteBishopIndex
-	indexes[WhiteQueen] = WhiteQueenIndex
-	indexes[WhiteKing] = WhiteKingIndex
-	indexes[BlackPawn] = BlackPawnIndex
-	indexes[BlackRook] = BlackRookIndex
-	indexes[BlackKnight] = BlackKnightIndex
-	indexes[BlackBishop] = BlackBishopIndex
-	indexes[BlackQueen] = BlackQueenIndex
-	indexes[BlackKing] = BlackKingIndex
 	return indexes
 }
 
@@ -246,11 +197,10 @@ func buildPieceScores() [12][64]pieceScore {
 			continue
 		}
 		for square := range 64 {
-			file, rank := SquareToFileRank(square)
 			scores[index][square] = pieceScore{
 				material:   int32(values.GetPieceValue(byte(piece))),
-				pst:        int32(values.GetPositionalBonus(byte(piece), rank, file)),
-				pstEndgame: int32(values.GetPositionalBonusEndgame(byte(piece), rank, file)),
+				pst:        int32(values.PositionalBonus(byte(piece), square, false)),
+				pstEndgame: int32(values.PositionalBonus(byte(piece), square, true)),
 			}
 		}
 	}
@@ -308,36 +258,16 @@ func (b *Board) GetColorBitboard(color BitboardColor) Bitboard {
 	return b.BlackPieces
 }
 
-func (b *Board) setPieceBitboard(square int, piece Piece) {
-	index := int(pieceIndexes[piece])
-
-	if index != -1 {
-		squareBit := Bitboard(1) << square
-		b.PieceBitboards[index] = b.PieceBitboards[index].SetBit(square)
-
-		if IsWhitePiece(piece) {
-			b.WhitePieces |= squareBit
-		} else {
-			b.BlackPieces |= squareBit
-		}
-		b.AllPieces |= squareBit
+// togglePiece adds a missing piece to the bitboards or removes a present one.
+func (b *Board) togglePiece(square int, piece Piece) {
+	squareBit := Bitboard(1) << square
+	b.PieceBitboards[pieceIndexes[piece]] ^= squareBit
+	if IsWhitePiece(piece) {
+		b.WhitePieces ^= squareBit
+	} else {
+		b.BlackPieces ^= squareBit
 	}
-}
-
-func (b *Board) removePieceBitboard(square int, piece Piece) {
-	index := int(pieceIndexes[piece])
-
-	if index != -1 {
-		squareBit := Bitboard(1) << square
-		b.PieceBitboards[index] = b.PieceBitboards[index].ClearBit(square)
-
-		if IsWhitePiece(piece) {
-			b.WhitePieces &= ^squareBit
-		} else {
-			b.BlackPieces &= ^squareBit
-		}
-		b.AllPieces &= ^squareBit
-	}
+	b.AllPieces ^= squareBit
 }
 
 // PieceAt returns the piece on the given square.
@@ -375,11 +305,11 @@ func (b *Board) placePiece(square int, oldPiece, piece Piece) {
 	b.Mailbox[square] = piece
 
 	if oldPiece != Empty {
-		b.removePieceBitboard(square, oldPiece)
+		b.togglePiece(square, oldPiece)
 	}
 
 	if piece != Empty {
-		b.setPieceBitboard(square, piece)
+		b.togglePiece(square, piece)
 	}
 }
 

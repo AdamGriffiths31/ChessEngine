@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/AdamGriffiths31/ChessEngine/internal/board"
+	"github.com/AdamGriffiths31/ChessEngine/internal/testutil"
 )
 
 func mirrorFEN(fen string) string {
@@ -94,14 +94,8 @@ func TestEvaluationSymmetry(t *testing.T) {
 		if back := mirrorFEN(mirrorFEN(fen)); back != fen {
 			t.Fatalf("mirrorFEN(mirrorFEN(%q)) = %q", fen, back)
 		}
-		b, err := board.FromFEN(fen)
-		if err != nil {
-			t.Fatalf("bad FEN %q: %v", fen, err)
-		}
-		m, err := board.FromFEN(mirrorFEN(fen))
-		if err != nil {
-			t.Fatalf("bad mirrored FEN %q (from %q): %v", mirrorFEN(fen), fen, err)
-		}
+		b := testutil.MustFromFEN(t, fen)
+		m := testutil.MustFromFEN(t, mirrorFEN(fen))
 
 		orig := evaluator.Evaluate(b)
 		mirror := evaluator.Evaluate(m)
@@ -119,10 +113,7 @@ func TestEvaluationSymmetry(t *testing.T) {
 }
 
 func BenchmarkEvaluateStartingPosition(b *testing.B) {
-	board, err := board.FromFEN("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1")
-	if err != nil {
-		b.Fatal(err)
-	}
+	board := testutil.MustFromFEN(b, "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1")
 	evaluator := NewEvaluator()
 	b.ResetTimer()
 	for range b.N {
@@ -131,10 +122,7 @@ func BenchmarkEvaluateStartingPosition(b *testing.B) {
 }
 
 func BenchmarkEvaluateMiddlegame(b *testing.B) {
-	board, err := board.FromFEN("r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4")
-	if err != nil {
-		b.Fatal(err)
-	}
+	board := testutil.MustFromFEN(b, "r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4")
 	evaluator := NewEvaluator()
 	b.ResetTimer()
 	for range b.N {

@@ -22,7 +22,7 @@ func TestSingularSearchRunsAndClearsExclusions(t *testing.T) {
 	}
 	for ply := range engine.plies {
 		if engine.plies[ply].excluded.IsValid() {
-			t.Errorf("ply %d still excludes %s", ply, moveString(engine.plies[ply].excluded))
+			t.Errorf("ply %d still excludes %s", ply, engine.plies[ply].excluded.UCI())
 		}
 	}
 }

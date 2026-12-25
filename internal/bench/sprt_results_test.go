@@ -48,16 +48,19 @@ func TestSPRTLogResultWritesBothFiles(t *testing.T) {
 	root := t.TempDir()
 	logger := NewSPRTResultsLogger(root)
 
-	if err := logger.LogResult(sampleSPRTResult()); err != nil {
-		t.Fatalf("LogResult failed: %v", err)
+	for range 2 {
+		if err := logger.LogResult(sampleSPRTResult()); err != nil {
+			t.Fatalf("LogResult failed: %v", err)
+		}
 	}
 
 	mdContent, err := os.ReadFile(filepath.Join(root, "tools", "results", "sprt_history.md"))
 	if err != nil {
 		t.Fatalf("failed to read sprt_history.md: %v", err)
 	}
-	if !strings.Contains(string(mdContent), "H1 accepted") {
-		t.Errorf("expected sprt_history.md to contain the verdict, got: %s", mdContent)
+	entry := logger.formatMarkdownEntry(sampleSPRTResult()) + "\n"
+	if want := sprtHistoryHeader + entry + entry; string(mdContent) != want {
+		t.Errorf("sprt_history.md = %s\nwant %s", mdContent, want)
 	}
 
 	jsonContent, err := os.ReadFile(filepath.Join(root, "tools", "results", "sprt_results.jsonl"))
@@ -66,39 +69,5 @@ func TestSPRTLogResultWritesBothFiles(t *testing.T) {
 	}
 	if !strings.Contains(string(jsonContent), "\"Wins\":120") {
 		t.Errorf("expected sprt_results.jsonl to contain game detail, got: %s", jsonContent)
-	}
-}
-
-func TestSPRTLogResultAddsFastchessTableOnce(t *testing.T) {
-	root := t.TempDir()
-	mdPath := filepath.Join(root, "tools", "results", "sprt_history.md")
-	if err := os.MkdirAll(filepath.Dir(mdPath), 0750); err != nil {
-		t.Fatal(err)
-	}
-	old := "# SPRT Regression Test Results\n\n| Date | Verdict |\n|---|---|\n| 20260818_202050 | old row |\n"
-	if err := os.WriteFile(mdPath, []byte(old), 0600); err != nil {
-		t.Fatal(err)
-	}
-
-	logger := NewSPRTResultsLogger(root)
-	for range 2 {
-		if err := logger.LogResult(sampleSPRTResult()); err != nil {
-			t.Fatalf("LogResult failed: %v", err)
-		}
-	}
-
-	content, err := os.ReadFile(mdPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	got := string(content)
-	if !strings.HasPrefix(got, old) {
-		t.Errorf("old history rows were modified:\n%s", got)
-	}
-	if n := strings.Count(got, fastchessTableHeader); n != 1 {
-		t.Errorf("fastchess table header appears %d times, want 1:\n%s", n, got)
-	}
-	if n := strings.Count(got, "H1 accepted"); n != 2 {
-		t.Errorf("got %d result rows, want 2:\n%s", n, got)
 	}
 }

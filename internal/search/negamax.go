@@ -88,9 +88,6 @@ func (m *searchState) negamax(player movegen.Player, depth int, alpha, beta eval
 	}
 
 	if depth <= 0 {
-		if ply == 1 {
-			return m.quiescence(player, alpha, beta, ply)
-		}
 		if m.enterQuiescenceNode() {
 			return alpha
 		}
@@ -204,13 +201,9 @@ func (m *searchState) searchMoves(n *nodeInfo, ttMove board.Move) eval.Evaluatio
 	searching := m.searchingAt(n.depth)
 	var deferred []deferredMove
 	for !m.cancelled {
-		move, number, ok := m.nextMove(&picker, &deferred)
+		move, number, ok := m.nextMove(n, &picker, &deferred)
 		if !ok {
 			break
-		}
-
-		if n.excluded.IsValid() && sameMove(&move, &n.excluded) {
-			continue
 		}
 
 		givesCheck, counter := m.classifyMove(n, move, alpha, quiets)
@@ -243,7 +236,7 @@ func (m *searchState) searchMoves(n *nodeInfo, ttMove board.Move) eval.Evaluatio
 				b.UnmakeMove(undo)
 				continue
 			}
-			score := -m.quiescence(oppositePlayer(n.player), -n.beta, -alpha, n.ply+1)
+			score := -m.quiescence(n.player.Opponent(), -n.beta, -alpha, n.ply+1)
 			b.UnmakeMove(undo)
 			bestScore = max(bestScore, score)
 			alpha = max(alpha, score)
@@ -331,7 +324,7 @@ func (m *searchState) classifyMove(n *nodeInfo, move board.Move, alpha eval.Eval
 }
 
 func (m *searchState) searchChild(n *nodeInfo, move board.Move, givesCheck bool, legalMoveCount int, alpha eval.EvaluationScore) eval.EvaluationScore {
-	opponent := oppositePlayer(n.player)
+	opponent := n.player.Opponent()
 	newDepth := n.depth - 1
 	if n.singular.IsValid() && sameMove(&move, &n.singular) {
 		newDepth++
@@ -381,16 +374,14 @@ func (m *searchState) probeTT(hash uint64, depth, ply int, alpha, beta eval.Eval
 		return ttMove, 0, alpha, beta, false
 	}
 	ttMove = entry.GetMove()
-	if !ttMove.IsValid() {
-		ttMove = board.Move{}
-	}
 	if entry.GetDepth() < depth {
 		return ttMove, 0, alpha, beta, false
 	}
 
 	score, alpha, beta, done = entry.applyBounds(ply, alpha, beta)
-	// Root children use tighter bounds but must still be searched for the PV.
-	if !done || ply == 1 {
+	// Root children use tighter bounds but, above the horizon, must still be
+	// searched for the PV.
+	if !done || (ply == 1 && depth > 0) {
 		return ttMove, 0, alpha, beta, false
 	}
 	m.stats.recordTTCutoff(entry.GetType())
@@ -435,7 +426,7 @@ func (m *searchState) tryNullMove(n *nodeInfo) (score eval.EvaluationScore, done
 
 	nullUndo := b.MakeNullMove()
 
-	nullScore := -m.negamax(oppositePlayer(n.player), n.depth-1-nullReduction, -n.beta, -n.beta+1, n.ply+1, false)
+	nullScore := -m.negamax(n.player.Opponent(), n.depth-1-nullReduction, -n.beta, -n.beta+1, n.ply+1, false)
 
 	b.UnmakeNullMove(nullUndo)
 
@@ -458,15 +449,9 @@ func isInsufficientMaterial(b *board.Board) bool {
 
 func hasNonPawnMaterial(b *board.Board, player movegen.Player) bool {
 	if player == movegen.White {
-		return b.GetPieceBitboard(board.WhiteKnight) != 0 ||
-			b.GetPieceBitboard(board.WhiteBishop) != 0 ||
-			b.GetPieceBitboard(board.WhiteRook) != 0 ||
-			b.GetPieceBitboard(board.WhiteQueen) != 0
+		return b.WhitePieces&^(b.GetPieceBitboard(board.WhitePawn)|b.GetPieceBitboard(board.WhiteKing)) != 0
 	}
-	return b.GetPieceBitboard(board.BlackKnight) != 0 ||
-		b.GetPieceBitboard(board.BlackBishop) != 0 ||
-		b.GetPieceBitboard(board.BlackRook) != 0 ||
-		b.GetPieceBitboard(board.BlackQueen) != 0
+	return b.BlackPieces&^(b.GetPieceBitboard(board.BlackPawn)|b.GetPieceBitboard(board.BlackKing)) != 0
 }
 
 func (m *searchState) tryRazoring(n *nodeInfo) (score eval.EvaluationScore, done bool) {
@@ -502,8 +487,8 @@ func (m *searchState) recordCutoff(n *nodeInfo, move board.Move, legalMoveCount 
 		m.historyTable.Malus(*earlier, n.depth)
 	}
 
-	if m.transpositionTable != nil && !m.cancelled && !n.excluded.IsValid() {
-		m.transpositionTable.Store(n.hash, n.depth, scoreToTT(bestScore, n.ply), EntryLowerBound, move)
+	if !n.excluded.IsValid() {
+		m.storeTT(n.hash, n.depth, n.ply, n.alpha, n.beta, bestScore, move)
 	}
 }
 

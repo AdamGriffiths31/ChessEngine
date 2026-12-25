@@ -85,24 +85,3 @@ func TestBetweenSquares(t *testing.T) {
 		})
 	}
 }
-
-func TestLineSquares(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name string
-		a, b int
-		want []int
-	}{
-		{"same file", A1, A3, []int{A1, A2, A3}},
-		{"same rank", A1, C1, []int{A1, B1, C1}},
-		{"diagonal", A1, C3, []int{A1, B2, C3}},
-		{"not on a line", A1, B3, nil},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got, want := GetLine(tt.a, tt.b), bitboardOf(tt.want...); got != want {
-				t.Errorf("got %v, want %v", got.BitList(), want.BitList())
-			}
-		})
-	}
-}

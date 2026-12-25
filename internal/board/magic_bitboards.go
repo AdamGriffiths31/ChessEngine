@@ -73,9 +73,10 @@ func initMagics(entries *[64]magicEntry, numbers *[64]uint64, dirs *[4][2]int) [
 	table := make([]Bitboard, offset)
 	for square := range entries {
 		e := &entries[square]
-		for i := range 1 << (64 - e.shift) {
-			occupancy := indexToOccupancy(i, e.mask)
+		// (occupancy - mask) & mask steps through every subset of mask.
+		for occupancy, more := Bitboard(0), true; more; more = occupancy != 0 {
 			table[magicIndex(e, occupancy)] = rayAttacks(square, occupancy, dirs)
+			occupancy = (occupancy - e.mask) & e.mask
 		}
 	}
 	return table
@@ -115,36 +116,17 @@ func relevantOccupancy(square int, dirs *[4][2]int) Bitboard {
 	return mask
 }
 
-func indexToOccupancy(index int, mask Bitboard) Bitboard {
-	var occupancy Bitboard
-	bits := mask.BitList()
-
-	for i := range bits {
-		if (index & (1 << i)) != 0 {
-			occupancy = occupancy.SetBit(bits[i])
-		}
-	}
-
-	return occupancy
-}
-
 func magicIndex(e *magicEntry, occupancy Bitboard) int {
 	return e.offset + int(((occupancy&e.mask)*Bitboard(e.magic))>>e.shift)
 }
 
 // GetRookAttacks returns rook attacks for a given square and occupancy
 func GetRookAttacks(square int, occupancy Bitboard) Bitboard {
-	if square < 0 || square > 63 {
-		return 0
-	}
 	return rookAttacks[magicIndex(&rookMagics[square], occupancy)]
 }
 
 // GetBishopAttacks returns bishop attacks for a given square and occupancy
 func GetBishopAttacks(square int, occupancy Bitboard) Bitboard {
-	if square < 0 || square > 63 {
-		return 0
-	}
 	return bishopAttacks[magicIndex(&bishopMagics[square], occupancy)]
 }
 

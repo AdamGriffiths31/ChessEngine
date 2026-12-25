@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/AdamGriffiths31/ChessEngine/internal/board"
+	"github.com/AdamGriffiths31/ChessEngine/internal/testutil"
 )
 
 func TestGenerateCapturesMatchesFilteredPseudoLegal(t *testing.T) {
@@ -48,10 +49,7 @@ func TestGenerateCapturesMatchesFilteredPseudoLegal(t *testing.T) {
 
 	for _, pos := range testPositions {
 		t.Run(pos.name, func(t *testing.T) {
-			b, err := board.FromFEN(pos.fen)
-			if err != nil {
-				t.Fatalf("Failed to parse FEN %s: %v", pos.fen, err)
-			}
+			b := testutil.MustFromFEN(t, pos.fen)
 
 			for _, player := range []Player{White, Black} {
 				t.Run(fmt.Sprintf("%s_to_move", player.String()), func(t *testing.T) {
@@ -59,20 +57,20 @@ func TestGenerateCapturesMatchesFilteredPseudoLegal(t *testing.T) {
 					allMoves := GeneratePseudoLegalMoves(b, player)
 					defer ReleaseMoveList(allMoves)
 
-					expected := make(map[string]bool)
+					expected := make(map[board.Move]bool)
 					for i := range allMoves.Count {
 						move := allMoves.Moves[i]
 						if move.IsCapture || move.Promotion != board.Empty {
-							expected[formatMove(move)] = true
+							expected[move] = true
 						}
 					}
 
 					captures := GenerateCaptures(b, player)
 					defer ReleaseMoveList(captures)
 
-					actual := make(map[string]bool)
+					actual := make(map[board.Move]bool)
 					for i := range captures.Count {
-						actual[formatMove(captures.Moves[i])] = true
+						actual[captures.Moves[i]] = true
 					}
 
 					if len(actual) != captures.Count {
@@ -82,44 +80,19 @@ func TestGenerateCapturesMatchesFilteredPseudoLegal(t *testing.T) {
 
 					for move := range expected {
 						if !actual[move] {
-							t.Errorf("Move %s expected from GenerateCaptures but missing", move)
+							t.Errorf("Move %+v expected from GenerateCaptures but missing", move)
 						}
 					}
 
 					for move := range actual {
 						if !expected[move] {
-							t.Errorf("Move %s from GenerateCaptures is not a pseudo-legal capture/promotion", move)
+							t.Errorf("Move %+v from GenerateCaptures is not a pseudo-legal capture/promotion", move)
 						}
 					}
 				})
 			}
 		})
 	}
-}
-
-func formatMove(move board.Move) string {
-	from := fmt.Sprintf("%c%d", 'a'+move.From.File, move.From.Rank+1)
-	to := fmt.Sprintf("%c%d", 'a'+move.To.File, move.To.Rank+1)
-
-	result := from + to
-
-	if move.Promotion != board.Empty {
-		result += string(move.Promotion)
-	}
-
-	if move.IsCastling {
-		result += " (castling)"
-	}
-
-	if move.IsEnPassant {
-		result += " (en passant)"
-	}
-
-	if move.IsCapture {
-		result += " (capture)"
-	}
-
-	return result
 }
 
 func BenchmarkMoveGeneration(b *testing.B) {
@@ -130,10 +103,7 @@ func BenchmarkMoveGeneration(b *testing.B) {
 	}
 	for _, pos := range positions {
 		b.Run(pos.name, func(b *testing.B) {
-			bd, err := board.FromFEN(pos.fen)
-			if err != nil {
-				b.Fatal(err)
-			}
+			bd := testutil.MustFromFEN(b, pos.fen)
 			b.ResetTimer()
 			for range b.N {
 				ReleaseMoveList(GenerateAllMoves(bd, White))

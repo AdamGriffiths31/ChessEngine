@@ -40,7 +40,7 @@ func TestMateScoreMatchesPVLength(t *testing.T) {
 			if _, err := walk.MakeMoveWithUndo(mv); err != nil {
 				t.Fatalf("%s: PV move %v unplayable: %v", fen, mv, err)
 			}
-			p = oppositePlayer(p)
+			p = p.Opponent()
 			plies++
 		}
 		ml := movegen.GenerateAllMoves(walk, p)
@@ -68,7 +68,7 @@ func TestMateDistancePruningStopsAtShortestMate(t *testing.T) {
 	if want := eval.MateScore - 3; r.Score != want {
 		t.Errorf("score = %d, want %d (mate in 2)", r.Score, want)
 	}
-	if got := moveString(r.BestMove); got != "h7h6" {
+	if got := r.BestMove.UCI(); got != "h7h6" {
 		t.Errorf("best move = %s, want h7h6", got)
 	}
 }

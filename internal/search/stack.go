@@ -39,12 +39,6 @@ func (s *searchStack) prepareStack(maxDepth int) {
 	}
 }
 
-func (s *searchStack) resetPV() {
-	for i := range cap(s.plies[0].pv) {
-		s.plies[i].clearPV()
-	}
-}
-
 func (p *plyState) clearPV() { p.pv = p.pv[:0] }
 
 func (s *searchStack) storePV(ply int, move board.Move) {
@@ -54,17 +48,10 @@ func (s *searchStack) storePV(ply int, move board.Move) {
 	}
 	line := p.pv[:cap(p.pv)]
 	line[0] = move
-	n := 1
-	if ply+1 < len(s.plies) {
-		n += copy(line[1:], s.plies[ply+1].pv)
-	}
-	p.pv = line[:n]
+	p.pv = line[:1+copy(line[1:], s.plies[ply+1].pv)]
 }
 
 func (s *searchStack) updateImproving(n *nodeInfo) bool {
-	if n.ply >= MaxSearchPly {
-		return false
-	}
 	if n.inCheck {
 		s.plies[n.ply].staticEval = noStaticEval
 		return false

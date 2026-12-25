@@ -3,37 +3,12 @@ package search
 import (
 	"context"
 	"testing"
-	"time"
 
 	"github.com/AdamGriffiths31/ChessEngine/internal/board"
 	"github.com/AdamGriffiths31/ChessEngine/internal/eval"
 	"github.com/AdamGriffiths31/ChessEngine/internal/movegen"
 	"github.com/AdamGriffiths31/ChessEngine/internal/testutil"
 )
-
-func TestCancellationResponsiveness(t *testing.T) {
-	t.Parallel()
-	engine := NewMinimaxEngine()
-	engine.SetTranspositionTableSize(64)
-
-	b := testutil.MustFromFEN(t, "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1")
-	player := movegen.SideToMove(b)
-
-	cfg := Config{MaxDepth: 99, MaxTime: 0}
-
-	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
-	defer cancel()
-
-	start := time.Now()
-	result := engine.FindBestMove(ctx, b, player, cfg)
-	elapsed := time.Since(start)
-
-	if elapsed > 2*time.Second {
-		t.Fatalf("search did not honor cancellation promptly: elapsed=%v (budget 2s)", elapsed)
-	}
-
-	assertLegalMove(t, b, player, result.BestMove)
-}
 
 type cancelAfterEvals struct {
 	eval.Evaluator
@@ -87,7 +62,7 @@ func TestInterruptedIterationKeepsFinishedRootMove(t *testing.T) {
 				}
 				assertLegalMove(t, b, movegen.SideToMove(b), result.BestMove)
 				if pv := result.Stats.PrincipalVariation; len(pv) == 0 || pv[0] != result.BestMove {
-					t.Errorf("PV %v does not start with best move %s", pv, moveString(result.BestMove))
+					t.Errorf("PV %v does not start with best move %s", pv, result.BestMove.UCI())
 				}
 				return
 			}

@@ -72,7 +72,6 @@ func (m *searchState) runIterativeDeepening(ctx context.Context, player movegen.
 			break
 		}
 
-		m.resetPV()
 		m.rootDepth = depth
 		it := m.searchWithAspiration(&rs, depth, best.Score)
 		if m.cancelled || rs.expired(config.MaxTime) {

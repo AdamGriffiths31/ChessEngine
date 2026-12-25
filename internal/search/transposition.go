@@ -137,39 +137,15 @@ func unpackDepthAge(depthAge uint8) (depth int, entryType EntryType, age uint32)
 	return
 }
 
-// The existing 32-bit slot has room for a byte per square, the promotion
-// piece and flags. As before, a promotion supersedes the capture flag.
-const (
-	captureFlag uint32 = 1 << (24 + iota)
-	enPassantFlag
-	castlingFlag
-)
-
 func packMove(move board.Move) uint32 {
-	packed := uint32(move.From.Index()) | uint32(move.To.Index())<<8 | uint32(move.Promotion)<<16
-	if move.HasPromotion() {
-		return packed
-	}
-	switch {
-	case move.IsCastling:
-		packed |= castlingFlag
-	case move.IsCapture:
-		packed |= captureFlag
-		if move.IsEnPassant {
-			packed |= enPassantFlag
-		}
-	}
-	return packed
+	return uint32(move.From.Index()) | uint32(move.To.Index())<<8 | uint32(move.Promotion)<<16
 }
 
 func unpackMove(packed uint32) board.Move {
 	return board.Move{
-		From:        board.NewSquare(board.SquareToFileRank(int(uint8(packed)))),
-		To:          board.NewSquare(board.SquareToFileRank(int(uint8(packed >> 8)))),
-		Promotion:   board.Piece(packed >> 16),
-		IsCapture:   packed&captureFlag != 0,
-		IsEnPassant: packed&enPassantFlag != 0,
-		IsCastling:  packed&castlingFlag != 0,
+		From:      board.NewSquare(board.SquareToFileRank(int(uint8(packed)))),
+		To:        board.NewSquare(board.SquareToFileRank(int(uint8(packed >> 8)))),
+		Promotion: board.Piece(packed >> 16),
 	}
 }
 

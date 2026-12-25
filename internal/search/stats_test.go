@@ -3,6 +3,7 @@ package search
 import (
 	"context"
 	"encoding/json"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -36,14 +37,9 @@ func TestTopRootMoves(t *testing.T) {
 
 func TestSearchStatsMarshalJSONFields(t *testing.T) {
 	s := Stats{
-		NodesSearched:    12,
-		Depth:            4,
-		StopReason:       StopReasonDepth,
-		NullCutoffs:      2,
-		TotalCutoffs:     8,
-		FirstMoveCutoffs: 2,
-		TTProbes:         4,
-		TTHits:           1,
+		NodesSearched: 12,
+		Depth:         4,
+		StopReason:    StopReasonDepth,
 	}
 	s.CutoffsByMoveIndex[0], s.CutoffsByMoveIndex[1], s.CutoffsByMoveIndex[2] = 1, 0, 3
 	s.NodesByDepth[0], s.NodesByDepth[1], s.NodesByDepth[2], s.NodesByDepth[3] = 0, 5, 0, 3
@@ -62,23 +58,16 @@ func TestSearchStatsMarshalJSONFields(t *testing.T) {
 	if got["nodes_searched"] != float64(12) || got["depth"] != float64(4) || got["stop_reason"] != StopReasonDepth {
 		t.Errorf("logged search fields = nodes %v depth %v stop %v", got["nodes_searched"], got["depth"], got["stop_reason"])
 	}
-	if ints, ok := jsonInts(t, got["cutoffs_by_move_index"]); !ok || !slices.Equal(ints, []int64{1, 0, 3}) {
-		t.Errorf("cutoffs_by_move_index = %v, want [1 0 3]", got["cutoffs_by_move_index"])
+	if arr := got["cutoffs_by_move_index"]; !reflect.DeepEqual(arr, []any{1.0, 0.0, 3.0}) {
+		t.Errorf("cutoffs_by_move_index = %v, want [1 0 3]", arr)
 	}
-	if ints, ok := jsonInts(t, got["nodes_by_depth"]); !ok || !slices.Equal(ints, []int64{0, 5, 0, 3}) {
-		t.Errorf("nodes_by_depth = %v, want [0 5 0 3]", got["nodes_by_depth"])
+	if arr := got["nodes_by_depth"]; !reflect.DeepEqual(arr, []any{0.0, 5.0, 0.0, 3.0}) {
+		t.Errorf("nodes_by_depth = %v, want [0 5 0 3]", arr)
 	}
 
 	zero := marshalStats(t, Stats{})
 	for _, key := range []string{"cutoffs_by_move_index", "nodes_by_depth", "principal_variation", "iterations", "root_moves"} {
-		ints, ok := jsonInts(t, zero[key])
-		if key == "principal_variation" || key == "iterations" || key == "root_moves" {
-			if arr, isArr := zero[key].([]any); !isArr || len(arr) != 0 {
-				t.Errorf("%s = %v, want []", key, zero[key])
-			}
-			continue
-		}
-		if !ok || len(ints) != 0 {
+		if arr, ok := zero[key].([]any); !ok || len(arr) != 0 {
 			t.Errorf("%s = %v, want []", key, zero[key])
 		}
 	}
@@ -127,23 +116,6 @@ func marshalStats(t *testing.T, s Stats) map[string]any {
 		t.Fatalf("json.Unmarshal: %v", err)
 	}
 	return got
-}
-
-func jsonInts(t *testing.T, v any) ([]int64, bool) {
-	t.Helper()
-	arr, ok := v.([]any)
-	if !ok {
-		return nil, false
-	}
-	out := make([]int64, len(arr))
-	for i, n := range arr {
-		f, ok := n.(float64)
-		if !ok {
-			t.Fatalf("element %d = %T, want a number", i, n)
-		}
-		out[i] = int64(f)
-	}
-	return out, true
 }
 
 func TestFindBestMove_StatsAreNotCumulativeAcrossCalls(t *testing.T) {

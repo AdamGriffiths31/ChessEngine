@@ -16,6 +16,12 @@ func GetPieceValue(piece board.Piece) int {
 	return values.GetPieceValue(byte(piece))
 }
 
+// AbsPieceValue returns the value of a piece in centipawns, whatever its color.
+func AbsPieceValue(piece board.Piece) int {
+	value := GetPieceValue(piece)
+	return max(value, -value)
+}
+
 // PawnHashEntry represents a cached pawn structure evaluation.
 type PawnHashEntry struct {
 	hash  uint64
@@ -38,19 +44,15 @@ func (e *StandardEvaluator) Clone() Evaluator { return NewEvaluator() }
 // Evaluate returns the evaluation from White's perspective.
 // Positive values favor White, negative values favor Black.
 func (e *StandardEvaluator) Evaluate(b *board.Board) EvaluationScore {
-	if b == nil {
-		return EvaluationScore(0)
-	}
-
 	score := evaluateMaterialAndPST(b)
 
-	if abs(score) > lazyEvalMargin {
+	if max(score, -score) > lazyEvalMargin {
 		return EvaluationScore(score)
 	}
 
 	score += e.evaluatePawnStructure(b)
 
-	if abs(score) < pieceActivityMargin {
+	if max(score, -score) < pieceActivityMargin {
 		score += evaluatePieceActivity(b)
 	}
 
@@ -82,11 +84,4 @@ func evaluatePieceActivity(b *board.Board) int {
 		evaluateBishops(b, whiteArea, blackArea) +
 		evaluateRooks(b, whiteArea, blackArea) +
 		evaluateQueens(b, whiteArea, blackArea)
-}
-
-func abs(x int) int {
-	if x < 0 {
-		return -x
-	}
-	return x
 }

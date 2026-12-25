@@ -19,19 +19,10 @@ func parseSPRTStatus(line string) (sprtStatus, bool) {
 		return sprtStatus{}, false
 	}
 
-	llr, err := strconv.ParseFloat(m[1], 64)
-	if err != nil {
-		return sprtStatus{}, false
-	}
-	lbound, err := strconv.ParseFloat(m[2], 64)
-	if err != nil {
-		return sprtStatus{}, false
-	}
-	ubound, err := strconv.ParseFloat(m[3], 64)
-	if err != nil {
-		return sprtStatus{}, false
-	}
-
+	// The pattern admits only the numbers fastchess prints with %.2f.
+	llr, _ := strconv.ParseFloat(m[1], 64)
+	lbound, _ := strconv.ParseFloat(m[2], 64)
+	ubound, _ := strconv.ParseFloat(m[3], 64)
 	return sprtStatus{llr: llr, lbound: lbound, ubound: ubound}, true
 }
 
@@ -39,16 +30,13 @@ var gamesPattern = regexp.MustCompile(`^Games: (\d+), Wins: (\d+), Losses: (\d+)
 
 var pentanomialPattern = regexp.MustCompile(`^Ptnml\(0-2\): \[(\d+), (\d+), (\d+), (\d+), (\d+)\]`)
 
-func parseIntMatches(m []string) ([]int, error) {
+// parseIntMatches converts the groups of a match whose pattern admits only digits.
+func parseIntMatches(m []string) []int {
 	out := make([]int, len(m)-1)
 	for i, s := range m[1:] {
-		n, err := strconv.Atoi(s)
-		if err != nil {
-			return nil, err
-		}
-		out[i] = n
+		out[i], _ = strconv.Atoi(s)
 	}
-	return out, nil
+	return out
 }
 
 var sprtStopPattern = regexp.MustCompile(`^SPRT \(.*\) completed - (H[01]) was accepted`)

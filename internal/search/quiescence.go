@@ -72,10 +72,3 @@ func deltaCaptureValue(victim board.Piece) eval.EvaluationScore {
 	}
 	return 0
 }
-
-func oppositePlayer(player movegen.Player) movegen.Player {
-	if player == movegen.White {
-		return movegen.Black
-	}
-	return movegen.White
-}

@@ -1,7 +1,6 @@
 package epd
 
 import (
-	"errors"
 	"reflect"
 	"testing"
 )
@@ -12,7 +11,6 @@ func TestParseEPD(t *testing.T) {
 		name       string
 		line       string
 		wantErr    bool
-		wantSkip   bool
 		wantBest   string
 		wantAvoid  string
 		wantID     string
@@ -26,8 +24,6 @@ func TestParseEPD(t *testing.T) {
 			wantBest: "e4", wantAvoid: "Kd2", wantID: "STS(v2.2) Open Files.001",
 			wantScores: []MoveScore{{"e4", 10}, {"Kf2", 7}, {"e3", 3}},
 		},
-		{name: "empty line", line: "", wantErr: true, wantSkip: true},
-		{name: "comment line", line: "# This is a comment", wantErr: true, wantSkip: true},
 		{name: "invalid FEN", line: "invalid_fen w - - 0 1 bm Nf3", wantErr: true},
 	}
 
@@ -37,9 +33,6 @@ func TestParseEPD(t *testing.T) {
 			if tt.wantErr {
 				if err == nil {
 					t.Fatal("ParseEPD succeeded, want an error")
-				}
-				if tt.wantSkip != errors.Is(err, ErrEmptyOrComment) {
-					t.Fatalf("errors.Is(err, ErrEmptyOrComment) = %v, want %v (%v)", errors.Is(err, ErrEmptyOrComment), tt.wantSkip, err)
 				}
 				return
 			}
@@ -62,7 +55,8 @@ func TestParseEPD(t *testing.T) {
 	t.Run("file skips comments", func(t *testing.T) {
 		content := `1R6/1brk2p1/4p2p/p1P1Pp2/P7/6P1/1P4P1/2R3K1 w - - 0 1 bm b8b7
 4r1k1/p1qr1p2/2pb1Bp1/1p5p/3P1n1R/1B3P2/PP3PK1/2Q4R w - - 0 1 bm c1f4
-# This is a comment line
+
+  # This is a comment line
 r1b2rk1/ppq1bppp/2p1pn2/8/2NP4/2N1P3/PP2BPPP/2RQK2R w K - 0 1 bm e1g1
 `
 		positions, err := ParseEPDFile(content)

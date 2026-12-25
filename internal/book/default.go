@@ -9,7 +9,7 @@ var defaultBookFile []byte
 const Builtin = "builtin"
 
 func openBook(file string) (*PolyglotBook, error) {
-	pb := NewPolyglotBook()
+	pb := &PolyglotBook{}
 	if file == Builtin {
 		return pb, pb.load(defaultBookFile)
 	}

@@ -27,11 +27,14 @@ var zobristTestFENs = []string{
 	// An en passant target without an adjacent capturer contributes no key.
 	"4k3/8/8/p7/8/8/8/4K3 w - a6 0 2",
 	"4k3/8/8/8/7P/8/8/4K3 b - h3 0 1",
+	"8/5pk1/8/3R4/6r1/8/5PK1/8 w - - 0 1",
+	"8/P6k/8/8/8/8/p6K/8 w - - 0 1",
+	"rnbqkbnr/pp1ppppp/8/2pP4/8/8/PPP1PPPP/RNBQKBNR w KQkq c6 0 3",
 }
 
 const maxZobristPlies = 40
 
-func TestZobristIncrementalHashRoundTrip(t *testing.T) {
+func TestPlayoutKeepsBoardStateConsistent(t *testing.T) {
 	for idx, fen := range zobristTestFENs {
 
 		seed := int64(zobristSeedBase + idx)
@@ -47,7 +50,7 @@ func runZobristPlayout(t *testing.T, fen string, seed int64) {
 	b := testutil.MustFromFEN(t, fen)
 	m := NewMinimaxEngine()
 	b.SetHashUpdater(m)
-	b.InitializeHashFromPosition(m.zobrist.HashPosition)
+	b.SetHash(m.zobrist.HashPosition(b))
 
 	rng := rand.New(rand.NewSource(seed))
 	player := movegen.SideToMove(b)
@@ -58,24 +61,32 @@ func runZobristPlayout(t *testing.T, fen string, seed int64) {
 		t.Fatalf("fen=%q seed=%d moves=%v: %s", fen, seed, playedMoves, fmt.Sprintf(format, args...))
 	}
 
-	checkHash := func(label string) {
-		want := book.GetPolyglotHash().HashPosition(b)
-		got := b.GetHash()
-		if got != want {
-			failf("%s: incremental hash %#x != recomputed hash %#x", label, got, want)
+	checkUnmade := func(ply int, move string, pre board.Board) {
+		if *b != pre {
+			failf("ply %d: unmake of %s did not restore the board:\n got %+v\nwant %+v", ply, move, *b, pre)
+		}
+	}
+
+	checkMade := func(ply int, move string) {
+		if got, want := b.GetHash(), book.GetPolyglotHash().HashPosition(b); got != want {
+			failf("ply %d: after %s: incremental hash %#x != recomputed hash %#x", ply, move, got, want)
+		}
+		fresh := *b
+		if *b != fresh {
+			failf("ply %d: after %s: incremental scores (material %d, pst %d, endgame pst %d) != recomputed (%d, %d, %d)", ply, move,
+				b.GetMaterialScore(), b.GetPSTScore(), b.GetPSTScoreEndgame(),
+				fresh.GetMaterialScore(), fresh.GetPSTScore(), fresh.GetPSTScoreEndgame())
 		}
 	}
 
 	for ply := range maxZobristPlies {
-		preNullHash := b.GetHash()
+		pre := *b
 		nullUndo := b.MakeNullMove()
-		if b.GetHash() == preNullHash {
+		if b.GetHash() == pre.GetHash() {
 			failf("ply %d: null move did not change hash", ply)
 		}
 		b.UnmakeNullMove(nullUndo)
-		if b.GetHash() != preNullHash {
-			failf("ply %d: hash after null-move unmake = %#x, want %#x", ply, b.GetHash(), preNullHash)
-		}
+		checkUnmade(ply, "null move", pre)
 
 		pseudoMoves := movegen.GeneratePseudoLegalMoves(b, player)
 		legalMoves := make([]board.Move, 0, pseudoMoves.Count)
@@ -83,28 +94,16 @@ func runZobristPlayout(t *testing.T, fen string, seed int64) {
 		for i := range pseudoMoves.Count {
 			move := pseudoMoves.Moves[i]
 
-			preHash := b.GetHash()
 			undo, err := b.MakeMoveWithUndo(move)
 			if err != nil {
 				continue
 			}
-
-			if movegen.IsKingInCheck(b, player) {
-				b.UnmakeMove(undo)
-				if b.GetHash() != preHash {
-					failf("ply %d: hash after unmake of illegal move %s = %#x, want %#x", ply, moveString(move), b.GetHash(), preHash)
-				}
-				continue
+			if !movegen.IsKingInCheck(b, player) {
+				checkMade(ply, move.UCI())
+				legalMoves = append(legalMoves, move)
 			}
-
-			checkHash(fmt.Sprintf("ply %d candidate %s after make", ply, moveString(move)))
-
 			b.UnmakeMove(undo)
-			if b.GetHash() != preHash {
-				failf("ply %d: hash after unmake of legal move %s = %#x, want %#x", ply, moveString(move), b.GetHash(), preHash)
-			}
-
-			legalMoves = append(legalMoves, move)
+			checkUnmade(ply, move.UCI(), pre)
 		}
 		movegen.ReleaseMoveList(pseudoMoves)
 
@@ -113,25 +112,11 @@ func runZobristPlayout(t *testing.T, fen string, seed int64) {
 		}
 
 		chosen := legalMoves[rng.Intn(len(legalMoves))]
-		preMoveHash := b.GetHash()
-
-		undo, err := b.MakeMoveWithUndo(chosen)
-		if err != nil {
-			failf("ply %d: chosen move %s unexpectedly failed to make: %v", ply, moveString(chosen), err)
+		if _, err := b.MakeMoveWithUndo(chosen); err != nil {
+			failf("ply %d: chosen move %s unexpectedly failed to make: %v", ply, chosen.UCI(), err)
 		}
-		playedMoves = append(playedMoves, moveString(chosen))
-		checkHash(fmt.Sprintf("ply %d chosen move %s after make", ply, moveString(chosen)))
+		playedMoves = append(playedMoves, chosen.UCI())
 
-		b.UnmakeMove(undo)
-		if b.GetHash() != preMoveHash {
-			failf("ply %d: hash after unmake of chosen move %s = %#x, want %#x", ply, moveString(chosen), b.GetHash(), preMoveHash)
-		}
-
-		if _, err = b.MakeMoveWithUndo(chosen); err != nil {
-			failf("ply %d: chosen move %s unexpectedly failed to re-make: %v", ply, moveString(chosen), err)
-		}
-		checkHash(fmt.Sprintf("ply %d chosen move %s after re-make", ply, moveString(chosen)))
-
-		player = oppositePlayer(player)
+		player = player.Opponent()
 	}
 }

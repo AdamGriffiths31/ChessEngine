@@ -12,17 +12,13 @@ func (m *MinimaxEngine) GetHashDelta(b *board.Board, move board.Move, oldState b
 	fromSquare := move.From.Index()
 	toSquare := move.To.Index()
 
-	if move.Piece != board.Empty {
-		hashDelta ^= m.zobrist.GetPieceKey(move.Piece, fromSquare)
-	}
+	hashDelta ^= m.zobrist.GetPieceKey(move.Piece, fromSquare)
 
 	destPiece := move.Piece
 	if move.Promotion != board.Empty {
 		destPiece = move.Promotion
 	}
-	if destPiece != board.Empty {
-		hashDelta ^= m.zobrist.GetPieceKey(destPiece, toSquare)
-	}
+	hashDelta ^= m.zobrist.GetPieceKey(destPiece, toSquare)
 
 	if move.IsCapture && move.Captured != board.Empty {
 		captureSquare := toSquare
@@ -33,11 +29,7 @@ func (m *MinimaxEngine) GetHashDelta(b *board.Board, move board.Move, oldState b
 	}
 
 	if move.IsCastling {
-		rank := int(move.From.Rank)
-		from, to := board.NewSquare(0, rank), board.NewSquare(3, rank)
-		if move.To.File == 6 {
-			from, to = board.NewSquare(7, rank), board.NewSquare(5, rank)
-		}
+		from, to := move.CastlingRookSquares()
 		rook := b.PieceAt(to)
 		hashDelta ^= m.zobrist.GetPieceKey(rook, from.Index()) ^ m.zobrist.GetPieceKey(rook, to.Index())
 	}

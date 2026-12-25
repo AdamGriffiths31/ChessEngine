@@ -8,7 +8,7 @@ import (
 )
 
 // MustFromFEN parses fen into a Board and fails the test on error.
-func MustFromFEN(t *testing.T, fen string) *board.Board {
+func MustFromFEN(t testing.TB, fen string) *board.Board {
 	t.Helper()
 	b, err := board.FromFEN(fen)
 	if err != nil {

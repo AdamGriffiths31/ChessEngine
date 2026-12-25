@@ -4,9 +4,6 @@ package board
 // The move must be quiet: captures, promotions, and en passant are not handled.
 func MoveGivesCheck(b *Board, move Move) bool {
 	piece := b.PieceAt(move.From)
-	if piece == Empty {
-		return false
-	}
 
 	var enemyKingBB Bitboard
 	if IsWhitePiece(piece) {
@@ -49,9 +46,6 @@ func isDirectCheck(b *Board, piece Piece, attackFrom, kingSquare, moverOrigin in
 
 	case WhiteQueen, BlackQueen:
 		return GetQueenAttacks(attackFrom, occupancy).HasBit(kingSquare)
-
-	case WhiteKing, BlackKing:
-		return GetKingAttacks(attackFrom).HasBit(kingSquare)
 	}
 
 	return false

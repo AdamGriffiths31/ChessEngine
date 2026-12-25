@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 )
 
 // SPRTResultsLogger logs SPRT run results to markdown and JSONL files.
@@ -25,7 +24,7 @@ func NewSPRTResultsLogger(rootPath string) *SPRTResultsLogger {
 // LogResult appends result to sprt_history.md (a markdown summary table)
 // and sprt_results.jsonl (one JSON object per run with full detail).
 func (rl *SPRTResultsLogger) LogResult(result *SPRTResult) error {
-	if err := rl.ensureFastchessTable(); err != nil {
+	if err := rl.ensureHistoryFile(); err != nil {
 		return fmt.Errorf("failed to prepare sprt_history.md: %w", err)
 	}
 
@@ -54,38 +53,26 @@ func (rl *SPRTResultsLogger) LogResult(result *SPRTResult) error {
 	return nil
 }
 
-const fastchessTableHeader = `## fastchess runs (pentanomial, normalized Elo)
+const sprtHistoryHeader = `# SPRT Regression Test Results
+
+This file tracks SPRT (Sequential Probability Ratio Test) runs comparing
+a baseline and candidate ChessEngine build.
+
+## fastchess runs (pentanomial, normalized Elo)
 
 | Date | Verdict | LLR | Bounds | W-L-D | Ptnml(0-2) | Games | TC | nElo0/nElo1 |
 |------|---------|-----|--------|-------|------------|-------|-----|-------------|
 `
 
-func (rl *SPRTResultsLogger) ensureFastchessTable() error {
+// ensureHistoryFile creates sprt_history.md with its table header if it is missing.
+func (rl *SPRTResultsLogger) ensureHistoryFile() error {
 	if err := os.MkdirAll(filepath.Dir(rl.mdFile), 0750); err != nil {
 		return fmt.Errorf("failed to create results directory: %w", err)
 	}
-	existing, err := os.ReadFile(rl.mdFile)
+	_, err := os.Stat(rl.mdFile)
 	if os.IsNotExist(err) {
-		content := `# SPRT Regression Test Results
-
-This file tracks SPRT (Sequential Probability Ratio Test) runs comparing
-a baseline and candidate ChessEngine build.
-
-` + fastchessTableHeader
-		return os.WriteFile(rl.mdFile, []byte(content), 0600)
+		return os.WriteFile(rl.mdFile, []byte(sprtHistoryHeader), 0600)
 	}
-	if err != nil {
-		return err
-	}
-	if strings.Contains(strings.ReplaceAll(string(existing), "\r\n", "\n"), fastchessTableHeader) {
-		return nil
-	}
-	f, err := os.OpenFile(rl.mdFile, os.O_APPEND|os.O_WRONLY, 0600)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = f.Close() }()
-	_, err = f.WriteString("\n" + fastchessTableHeader)
 	return err
 }
 

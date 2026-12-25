@@ -76,9 +76,6 @@ func (b Bitboard) MSB() int {
 // PopLSB returns the LSB index and a new bitboard with that bit cleared
 // Returns -1 and the original bitboard if empty
 func (b Bitboard) PopLSB() (int, Bitboard) {
-	if b == 0 {
-		return -1, b
-	}
 	return b.LSB(), b & (b - 1)
 }
 
@@ -108,18 +105,6 @@ func FileMask(file int) Bitboard {
 // RankMask returns the rank mask for a given rank (0-7)
 func RankMask(rank int) Bitboard {
 	return Rank1 << (rank * 8)
-}
-
-// BitList returns a slice of square indices where bits are set
-func (b Bitboard) BitList() []int {
-	var squares []int
-	temp := b
-	for temp != 0 {
-		square, newTemp := temp.PopLSB()
-		squares = append(squares, square)
-		temp = newTemp
-	}
-	return squares
 }
 
 // ShiftNorth shifts the bitboard north (towards rank 8)

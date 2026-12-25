@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/AdamGriffiths31/ChessEngine/internal/board"
 	"github.com/AdamGriffiths31/ChessEngine/internal/nnue"
+	"github.com/AdamGriffiths31/ChessEngine/internal/testutil"
 )
 
 var testLines = []string{
@@ -56,10 +56,7 @@ func TestAppendFeatures_MatchesTheBoardPieces(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		b, err := board.FromFEN(strings.Split(line, " | ")[0])
-		if err != nil {
-			t.Fatal(err)
-		}
+		b := testutil.MustFromFEN(t, strings.Split(line, " | ")[0])
 		var want []uint16
 		for piece, bb := range b.PieceBitboards {
 			for rest := uint64(bb); rest != 0; rest &= rest - 1 {
@@ -100,10 +97,7 @@ func TestLoad_PackedAndTextFilesGiveTheSameRecords(t *testing.T) {
 	}
 
 	var packed bytes.Buffer
-	w, err := NewWriter(&packed)
-	if err != nil {
-		t.Fatal(err)
-	}
+	w := NewWriter(&packed)
 	skipped, err := ScanText(strings.NewReader(text), w.Write)
 	if err != nil {
 		t.Fatal(err)

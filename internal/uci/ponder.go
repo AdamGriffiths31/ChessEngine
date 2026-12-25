@@ -27,16 +27,15 @@ func (p *ponderState) markReadyAndCheckHeld() bool {
 	return p.state.Load() != ponderHitReceived
 }
 
-func (p *ponderState) hit() *time.Timer {
+func (p *ponderState) hit() {
 	now := time.Now()
 	p.hitAt.Store(&now)
 	switch p.state.Swap(ponderHitReceived) {
 	case ponderSearching:
-		return time.AfterFunc(p.hitLimit, p.cancel)
+		time.AfterFunc(p.hitLimit, p.cancel)
 	case ponderMoveHeld:
 		p.cancel()
 	}
-	return nil
 }
 
 func (p *ponderState) softElapsed() time.Duration {
@@ -68,11 +67,8 @@ func (p *ponderState) outcome() string {
 }
 
 func (ue *Engine) handlePonderHit() {
-	if ue.ponder == nil {
-		return
-	}
-	if timer := ue.ponder.hit(); timer != nil {
-		ue.ponderTimer = timer
+	if ue.ponder != nil {
+		ue.ponder.hit()
 	}
 }
 

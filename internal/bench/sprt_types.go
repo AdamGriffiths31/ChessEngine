@@ -7,7 +7,7 @@ import "time"
 type SPRTConfig struct {
 	BasePath     string   // path to the baseline UCI binary
 	DevPath      string   // path to the candidate UCI binary
-	BaseOptions  []string // UCI options for Base, each "Name=Value" (e.g. "Skill Level=5")
+	BaseOptions  []string // UCI options for Base, each "Name=Value" (e.g. "Hash=64")
 	DevOptions   []string // UCI options for Dev, each "Name=Value"
 	Elo0         float64  // H1 rejected if the true normalized Elo gain is below this
 	Elo1         float64  // H1 accepted if the true normalized Elo gain is at or above this

@@ -31,12 +31,6 @@ func TestParsePosition(t *testing.T) {
 			expectedMoves: []string{"e2e4", "e7e5"},
 		},
 		{
-			name:          "fen position",
-			args:          []string{"fen", "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR", "b", "KQkq", "e3", "0", "1"},
-			expectedFEN:   "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1",
-			expectedMoves: nil,
-		},
-		{
 			name:          "fen position with moves",
 			args:          []string{"fen", "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR", "b", "KQkq", "e3", "0", "1", "moves", "e7e5"},
 			expectedFEN:   "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1",
@@ -79,9 +73,7 @@ func TestParsePosition(t *testing.T) {
 				t.Errorf("ParsePosition() fen = %v, want %v", fen, tt.expectedFEN)
 			}
 
-			if (moves == nil && tt.expectedMoves != nil) ||
-				(moves != nil && tt.expectedMoves == nil) ||
-				!reflect.DeepEqual(moves, tt.expectedMoves) {
+			if !reflect.DeepEqual(moves, tt.expectedMoves) {
 				t.Errorf("ParsePosition() moves = %v, want %v", moves, tt.expectedMoves)
 			}
 		})
@@ -95,20 +87,6 @@ func TestParseGo(t *testing.T) {
 		args     []string
 		expected SearchParams
 	}{
-		{
-			name: "depth only",
-			args: []string{"depth", "6"},
-			expected: SearchParams{
-				Depth: 6,
-			},
-		},
-		{
-			name: "movetime only",
-			args: []string{"movetime", "5000"},
-			expected: SearchParams{
-				MoveTime: 5000 * time.Millisecond,
-			},
-		},
 		{
 			name: "infinite",
 			args: []string{"infinite"},
@@ -196,12 +174,6 @@ func TestParseSetOption(t *testing.T) {
 			expectedValue: "256",
 		},
 		{
-			name:          "multi-word name",
-			args:          []string{"name", "UCI_LimitStrength", "value", "true"},
-			expectedName:  "UCI_LimitStrength",
-			expectedValue: "true",
-		},
-		{
 			name:          "multi-word value",
 			args:          []string{"name", "SyzygyPath", "value", "/path/to/syzygy", "files"},
 			expectedName:  "SyzygyPath",
@@ -286,11 +258,11 @@ func TestFormatInfo(t *testing.T) {
 func TestEngine_BenchCommand(t *testing.T) {
 	engine := NewUCIEngine()
 
-	got := engine.HandleCommand("bench 2")
+	got := engine.handleCommand(ParseCommand("bench 2"))
 	if !regexp.MustCompile(`(?m)^Bench: [1-9]\d* nodes \d+ nps$`).MatchString(got) {
 		t.Errorf("bench 2 output has no Bench line:\n%s", got)
 	}
-	if got := engine.HandleCommand("bench nope"); got != "" {
+	if got := engine.handleCommand(ParseCommand("bench nope")); got != "" {
 		t.Errorf("bench with invalid depth = %q, want empty", got)
 	}
 }

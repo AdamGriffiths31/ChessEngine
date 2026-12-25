@@ -40,14 +40,3 @@ func TestMoveListPool(t *testing.T) {
 		t.Errorf("list from the pool has Count=%d, want it reset", again.Count)
 	}
 }
-
-func TestMoveListPoolDropsOversizedLists(t *testing.T) {
-	ml := GetMoveList()
-	fillMoves(ml, maxPooledCapacity+1)
-	grown := cap(ml.Moves)
-	ReleaseMoveList(ml)
-
-	if got := cap(GetMoveList().Moves); got >= grown {
-		t.Errorf("pool returned capacity %d, want less than the oversized %d", got, grown)
-	}
-}

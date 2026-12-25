@@ -1,7 +1,6 @@
 package search
 
 import (
-	"strings"
 	"testing"
 
 	"github.com/AdamGriffiths31/ChessEngine/internal/board"
@@ -10,14 +9,6 @@ import (
 
 func sq(file, rank int) board.Square {
 	return board.NewSquare(file, rank)
-}
-
-func moveString(move board.Move) string {
-	s := move.From.String() + move.To.String()
-	if move.Promotion != board.Empty {
-		s += strings.ToLower(string(move.Promotion))
-	}
-	return s
 }
 
 func assertLegalMove(t *testing.T, b *board.Board, player movegen.Player, move board.Move) {
@@ -32,5 +23,5 @@ func assertLegalMove(t *testing.T, b *board.Board, player movegen.Player, move b
 			return
 		}
 	}
-	t.Errorf("move %s is not legal in this position", moveString(move))
+	t.Errorf("move %s is not legal in this position", move.UCI())
 }

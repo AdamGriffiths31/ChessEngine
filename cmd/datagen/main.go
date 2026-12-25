@@ -3,7 +3,6 @@
 package main
 
 import (
-	"bufio"
 	"context"
 	"errors"
 	"flag"
@@ -13,6 +12,7 @@ import (
 	"os"
 	"os/signal"
 	"runtime"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -96,11 +96,8 @@ func run(opts options) (err error) {
 		return err
 	}
 	defer func() { err = errors.Join(err, file.Close()) }()
-	writer := bufio.NewWriterSize(file, 1<<20)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
-	ctx, stopWorkers := context.WithCancel(ctx)
-	defer stopWorkers()
 	defer stop()
 	if opts.duration > 0 {
 		var cancel context.CancelFunc
@@ -132,18 +129,18 @@ func run(opts options) (err error) {
 				}
 
 				writeMu.Lock()
-				err := writeLines(writer, lines)
-				if err != nil && writeErr == nil {
-					writeErr = err
+				if writeErr == nil {
+					_, writeErr = file.WriteString(strings.Join(lines, ""))
 				}
+				failed := writeErr != nil
 				writeMu.Unlock()
-				if err != nil {
-					stopWorkers()
+				if failed {
+					stop()
 					return
 				}
 
 				if total := existing + stats.positions.Add(int64(len(lines))); opts.positions > 0 && total >= opts.positions {
-					stopWorkers()
+					stop()
 				}
 			}
 		})
@@ -162,21 +159,9 @@ func run(opts options) (err error) {
 			report(&stats, start, existing)
 		case <-done:
 			report(&stats, start, existing)
-			if ferr := writer.Flush(); ferr != nil {
-				writeErr = errors.Join(writeErr, ferr)
-			}
 			return writeErr
 		}
 	}
-}
-
-func writeLines(w *bufio.Writer, lines []string) error {
-	for _, line := range lines {
-		if _, err := w.WriteString(line); err != nil {
-			return err
-		}
-	}
-	return w.Flush()
 }
 
 func trimAndCountLines(path string) (lines int64, err error) {
@@ -262,7 +247,7 @@ func playGame(ctx context.Context, engine *search.MinimaxEngine, rng *rand.Rand,
 			records = append(records, record{fen: b.ToFEN(), score: whiteScore})
 		}
 
-		if abs(whiteScore) >= adjudicateScore && sameSign(whiteScore, lastScore) {
+		if max(whiteScore, -whiteScore) >= adjudicateScore && whiteScore*lastScore > 0 {
 			decisive++
 		} else {
 			decisive = 0
@@ -291,10 +276,6 @@ func playGame(ctx context.Context, engine *search.MinimaxEngine, rng *rand.Rand,
 func playRandomOpening(g *game.Engine, rng *rand.Rand, plies int) bool {
 	for range plies {
 		moves := movegen.GenerateAllMoves(g.GetState().Board, g.GetCurrentPlayer())
-		if moves.Count == 0 {
-			movegen.ReleaseMoveList(moves)
-			return false
-		}
 		move := moves.Moves[rng.IntN(moves.Count)]
 		movegen.ReleaseMoveList(moves)
 		if err := g.MakeMove(move); err != nil || g.GetState().GameOver {
@@ -305,7 +286,7 @@ func playRandomOpening(g *game.Engine, rng *rand.Rand, plies int) bool {
 }
 
 func keepPosition(b *board.Board, player movegen.Player, move board.Move, score int) bool {
-	return !movegen.IsKingInCheck(b, player) && move.IsQuiet() && abs(score) < maxRecordedScore
+	return !movegen.IsKingInCheck(b, player) && move.IsQuiet() && max(score, -score) < maxRecordedScore
 }
 
 func gameResult(state *game.State) string {
@@ -320,15 +301,4 @@ func winFor(white bool) string {
 		return trainingdata.ResultWhiteWins
 	}
 	return trainingdata.ResultBlackWins
-}
-
-func sameSign(a, b int) bool {
-	return (a > 0 && b > 0) || (a < 0 && b < 0)
-}
-
-func abs(x int) int {
-	if x < 0 {
-		return -x
-	}
-	return x
 }

@@ -141,7 +141,7 @@ func (s *Stats) EBF() float64 {
 }
 
 // Upper bounds count as all-nodes. The TT cutoff metric counts exact
-// and lower bounds only, as in the existing move logs.
+// and lower bounds only.
 func (s *Stats) recordTTCutoff(bound EntryType) {
 	switch bound {
 	case EntryExact:

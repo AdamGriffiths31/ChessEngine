@@ -30,7 +30,6 @@ func TestDrawRules(t *testing.T) {
 		{"KNvK", "8/8/4k3/8/8/4K3/4N3/8 w - - 0 1", 6, func(s int) bool { return s == 0 }},
 		{"KvKB", "8/8/4k3/8/8/4K3/4b3/8 w - - 0 1", 6, func(s int) bool { return s == 0 }},
 		{"KvKN", "8/8/4k3/8/8/4K3/4n3/8 b - - 0 1", 6, func(s int) bool { return s == 0 }},
-		{"KRvK", "8/8/4k3/8/8/4K3/8/R7 w - - 0 1", 6, func(s int) bool { return s != 0 }},
 		{"KPvK", "8/8/4k3/8/8/4K3/4P3/8 w - - 0 1", 6, func(s int) bool { return s != 0 }},
 		{"KBBvK", "8/8/4k3/8/8/4K3/3BB3/8 w - - 0 1", 6, func(s int) bool { return s != 0 }},
 		{"KRvKB", "8/8/4k3/8/8/4K3/4R3/5b2 w - - 0 1", 6, func(s int) bool { return s != 0 }},

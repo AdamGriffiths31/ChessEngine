@@ -37,7 +37,6 @@ type Engine struct {
 	cancelSearch     context.CancelFunc
 	searchDone       chan struct{}
 	ponder           *ponderState
-	ponderTimer      *time.Timer
 	outputMu         sync.Mutex
 	output           io.Writer
 	moveNumber       int
@@ -45,7 +44,6 @@ type Engine struct {
 	gameNumber       int
 	prevMoveFromBook bool
 	uciLogEnabled    bool
-	bookFile         string
 	prober           *book.Prober
 }
 
@@ -60,15 +58,15 @@ func NewUCIEngine() *Engine {
 		options:       make(map[string]string),
 		session:       fmt.Sprintf("%d-%d", time.Now().Unix(), os.Getpid()),
 		uciLogEnabled: slog.Default().Enabled(context.Background(), slog.LevelDebug),
-		bookFile:      book.Builtin,
+		prober:        book.NewProber(book.Builtin),
 	}
 }
 
 // SetBookFile selects the opening book. An empty path turns the book off.
 func (ue *Engine) SetBookFile(path string) {
-	ue.bookFile = path
 	ue.prober = nil
 	if path != "" {
+		ue.prober = book.NewProber(path)
 		slog.Info("book file set", "path", path)
 	} else {
 		slog.Info("no book file configured")
@@ -77,10 +75,6 @@ func (ue *Engine) SetBookFile(path string) {
 
 // Run reads UCI commands until quit.
 func (ue *Engine) Run(input io.Reader, output io.Writer) error {
-	if input == nil || output == nil {
-		return fmt.Errorf("input and output cannot be nil")
-	}
-
 	ue.output = output
 
 	scanner := bufio.NewScanner(input)
@@ -148,10 +142,6 @@ func (ue *Engine) waitForSearch() {
 		ue.searchDone = nil
 		ue.cancelSearch = nil
 		ue.ponder = nil
-		if ue.ponderTimer != nil {
-			ue.ponderTimer.Stop()
-			ue.ponderTimer = nil
-		}
 	}
 }
 
@@ -166,11 +156,6 @@ func (ue *Engine) send(line string) {
 	}
 }
 
-// HandleCommand runs one UCI command and returns its response.
-func (ue *Engine) HandleCommand(input string) string {
-	return ue.handleCommand(ParseCommand(input))
-}
-
 func (ue *Engine) handleCommand(cmd Command) string {
 	switch cmd.Name {
 	case "uci":
@@ -178,13 +163,13 @@ func (ue *Engine) handleCommand(cmd Command) string {
 	case "isready":
 		return "readyok"
 	case "position":
-		return ue.handlePosition(cmd.Args)
+		ue.handlePosition(cmd.Args)
 	case "stop":
-		return ue.handleStop()
+		ue.handleStop()
 	case "setoption":
-		return ue.handleSetOption(cmd.Args)
+		ue.handleSetOption(cmd.Args)
 	case "ucinewgame":
-		return ue.handleNewGame()
+		ue.handleNewGame()
 	case "bench":
 		return ue.handleBench(cmd.Args)
 	}
@@ -232,33 +217,31 @@ func (ue *Engine) handleUCI() string {
 	return strings.Join(response, "\n")
 }
 
-func (ue *Engine) handlePosition(args []string) string {
+func (ue *Engine) handlePosition(args []string) {
 	fen, moveList, err := ParsePosition(args)
 	if err != nil {
 		slog.Error("position: parse failed", "fen", fen, "error", err)
-		return ""
+		return
 	}
 
 	if err := ue.engine.LoadFromFEN(fen); err != nil {
 		slog.Error("position: FEN load failed", "fen", fen, "error", err)
-		return ""
+		return
 	}
 
 	for _, moveStr := range moveList {
 		move, err := FromUCI(moveStr, ue.engine.GetState().Board)
 		if err != nil {
 			slog.Error("position: move conversion failed", "move", moveStr, "error", err)
-			return ""
+			return
 		}
 
 		err = ue.engine.MakeMove(move)
 		if err != nil {
 			slog.Error("position: make move failed", "move", moveStr, "error", err)
-			return ""
+			return
 		}
 	}
-
-	return ""
 }
 
 func (ue *Engine) handleGo(ctx context.Context, params SearchParams, player movegen.Player, budget timeBudget) {
@@ -274,7 +257,7 @@ func (ue *Engine) handleGo(ctx context.Context, params SearchParams, player move
 
 	ue.moveNumber++
 
-	searchFEN := ue.engine.GetCurrentFEN()
+	searchFEN := ue.engine.GetState().Board.ToFEN()
 	searchStart := time.Now()
 	prevMoveFromBook := ue.prevMoveFromBook
 	result, bookOutcome := ue.runSearch(ctx, config, player)
@@ -399,12 +382,12 @@ func (ue *Engine) searchWithFallback(ctx context.Context, config search.Config, 
 		if r := recover(); r != nil {
 			slog.Error("search panicked; playing fallback move",
 				"move_number", ue.moveNumber, "panic", fmt.Sprint(r),
-				"fen", ue.engine.GetCurrentFEN(), "player", player.String())
+				"fen", ue.engine.GetState().Board.ToFEN(), "player", player.String())
 			result = ue.fallbackResult(player)
 		}
 	}()
 
-	searchBoard, err := board.FromFEN(ue.engine.GetCurrentFEN())
+	searchBoard, err := board.FromFEN(ue.engine.GetState().Board.ToFEN())
 	if err != nil {
 		slog.Error("search board copy failed; playing fallback move", "error", err)
 		return ue.fallbackResult(player)
@@ -418,11 +401,7 @@ func (ue *Engine) fallbackResult(player movegen.Player) search.Result {
 	defer movegen.ReleaseMoveList(moves)
 
 	if moves.Count > 0 {
-		return search.Result{
-			BestMove: moves.Moves[0],
-			Score:    0,
-			Stats:    search.Stats{},
-		}
+		return search.Result{BestMove: moves.Moves[0]}
 	}
 
 	return search.Result{
@@ -430,17 +409,12 @@ func (ue *Engine) fallbackResult(player movegen.Player) search.Result {
 			From: board.Square{File: -1, Rank: -1},
 			To:   board.Square{File: -1, Rank: -1},
 		},
-		Score: 0,
-		Stats: search.Stats{},
 	}
 }
 
 func (ue *Engine) probeBook() (board.Move, bookOutcome) {
-	if ue.bookFile == "" {
-		return board.Move{}, bookOutcome{Reason: BookNotConfigured}
-	}
 	if ue.prober == nil {
-		ue.prober = book.NewProber(ue.bookFile)
+		return board.Move{}, bookOutcome{Reason: BookNotConfigured}
 	}
 	move, ok := ue.prober.Probe(ue.engine.GetState().Board)
 	if !ok {
@@ -452,18 +426,17 @@ func (ue *Engine) probeBook() (board.Move, bookOutcome) {
 	return *move, bookOutcome{Used: true, Reason: BookHit}
 }
 
-func (ue *Engine) handleStop() string {
+func (ue *Engine) handleStop() {
 	if ue.cancelSearch != nil {
 		ue.cancelSearch()
 	}
-	return ""
 }
 
-func (ue *Engine) handleSetOption(args []string) string {
+func (ue *Engine) handleSetOption(args []string) {
 	name, value, err := ParseSetOption(args)
 	if err != nil {
 		slog.Warn("invalid setoption", "args", args, "error", err)
-		return ""
+		return
 	}
 
 	ue.options[name] = value
@@ -487,8 +460,6 @@ func (ue *Engine) handleSetOption(args []string) string {
 	case "EvalFile":
 		ue.setEvalFile(value)
 	}
-
-	return ""
 }
 
 func (ue *Engine) setEvalFile(path string) {
@@ -503,17 +474,7 @@ func (ue *Engine) setEvalFile(path string) {
 	ue.searchEngine.SetEvaluator(evaluator)
 }
 
-func (ue *Engine) hashSizeMB() int {
-	hashSize := defaultHashMB
-	if hashStr, exists := ue.options["Hash"]; exists {
-		if _, err := fmt.Sscanf(hashStr, "%d", &hashSize); err != nil || hashSize < 1 {
-			return defaultHashMB
-		}
-	}
-	return hashSize
-}
-
-func (ue *Engine) handleNewGame() string {
+func (ue *Engine) handleNewGame() {
 	ue.engine.Reset()
 	ue.moveNumber = 0
 	ue.gameNumber++
@@ -521,10 +482,5 @@ func (ue *Engine) handleNewGame() string {
 
 	ue.searchEngine.ClearSearchState()
 
-	hashSize := ue.hashSizeMB()
-	ue.searchEngine.SetTranspositionTableSize(hashSize)
-
-	slog.Info("new game", "session", ue.session, "game", ue.gameNumber, "hash_mb", hashSize)
-
-	return ""
+	slog.Info("new game", "session", ue.session, "game", ue.gameNumber)
 }

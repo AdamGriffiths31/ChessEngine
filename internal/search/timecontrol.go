@@ -16,9 +16,6 @@ const (
 
 func softTimeScale(iters []Iteration) float64 {
 	n := len(iters)
-	if n < softTimeMinDepth {
-		return 1
-	}
 	last := iters[n-1]
 
 	stable := 0

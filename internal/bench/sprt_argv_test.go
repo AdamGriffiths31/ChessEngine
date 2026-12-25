@@ -3,7 +3,6 @@ package bench
 import (
 	"path/filepath"
 	"reflect"
-	"slices"
 	"testing"
 )
 
@@ -45,17 +44,7 @@ func TestBuildSPRTArgs(t *testing.T) {
 }
 
 func TestBuildSPRTArgsWithPGNFile(t *testing.T) {
-	cfg := SPRTConfig{
-		BasePath:     "/bin/base-uci",
-		DevPath:      "/bin/dev-uci",
-		TimeControl:  "10+0.1",
-		OpeningsFile: "/data/openings.epd",
-		Concurrency:  1,
-		MaxGames:     4000,
-		PGNFile:      "/tmp/games.pgn",
-	}
-
-	got := BuildSPRTArgs(cfg)
+	got := BuildSPRTArgs(SPRTConfig{PGNFile: "/tmp/games.pgn"})
 	want := []string{"-pgnout", "file=/tmp/games.pgn", "notation=uci"}
 
 	if tail := got[len(got)-len(want):]; !reflect.DeepEqual(tail, want) {
@@ -64,25 +53,19 @@ func TestBuildSPRTArgsWithPGNFile(t *testing.T) {
 }
 
 func TestBuildSPRTArgsWithEngineOptions(t *testing.T) {
-	cfg := SPRTConfig{
-		BasePath:     "/bin/base-uci",
-		DevPath:      "/bin/dev-uci",
-		DevOptions:   []string{"Skill Level=5", "Threads=1"},
-		Elo0:         0,
-		Elo1:         5,
-		Alpha:        0.05,
-		Beta:         0.05,
-		TimeControl:  "10+0.1",
-		OpeningsFile: "/data/openings.epd",
-		Concurrency:  1,
-		MaxGames:     4000,
+	got := BuildSPRTArgs(SPRTConfig{
+		DevPath:     "/bin/dev-uci",
+		BasePath:    "/bin/base-uci",
+		DevOptions:  []string{"Hash=64", "UseNNUE=false"},
+		BaseOptions: []string{"Hash=32"},
+	})
+	want := []string{
+		"-engine", "cmd=/bin/dev-uci", "name=Dev", "dir=" + filepath.Dir("/bin/dev-uci"), "option.Hash=64", "option.UseNNUE=false",
+		"-engine", "cmd=/bin/base-uci", "name=Base", "dir=" + filepath.Dir("/bin/base-uci"), "option.Hash=32",
+		"-each",
 	}
 
-	got := BuildSPRTArgs(cfg)
-	skill := slices.Index(got, "option.Skill Level=5")
-	threads := slices.Index(got, "option.Threads=1")
-	each := slices.Index(got, "-each")
-	if skill < 0 || threads != skill+1 || each < 0 || skill > each {
-		t.Errorf("option.Skill Level=5 at %d, option.Threads=1 at %d, -each at %d in %v", skill, threads, each, got)
+	if head := got[:len(want)]; !reflect.DeepEqual(head, want) {
+		t.Errorf("BuildSPRTArgs head = %v, want %v", head, want)
 	}
 }

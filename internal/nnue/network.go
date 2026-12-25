@@ -136,17 +136,7 @@ func (e *Evaluator) Evaluate(b *board.Board) eval.EvaluationScore {
 	return eval.EvaluationScore(score)
 }
 
-const refreshAbove = 24
-
 func (e *Evaluator) update(pieces *[12]board.Bitboard) {
-	changed := 0
-	for piece := range pieces {
-		changed += (pieces[piece] ^ e.pieces[piece]).PopCount()
-	}
-	if changed > refreshAbove {
-		e.refresh(pieces)
-		return
-	}
 	for piece := range pieces {
 		for removed := e.pieces[piece] &^ pieces[piece]; removed != 0; {
 			var square int
@@ -160,19 +150,6 @@ func (e *Evaluator) update(pieces *[12]board.Bitboard) {
 		}
 		e.pieces[piece] = pieces[piece]
 	}
-}
-
-func (e *Evaluator) refresh(pieces *[12]board.Bitboard) {
-	e.acc[0] = e.net.FeatureBias
-	e.acc[1] = e.net.FeatureBias
-	for piece, bb := range pieces {
-		for bb != 0 {
-			var square int
-			square, bb = bb.PopLSB()
-			e.addFeature(piece, square)
-		}
-	}
-	e.pieces = *pieces
 }
 
 func (e *Evaluator) addFeature(piece, square int) {

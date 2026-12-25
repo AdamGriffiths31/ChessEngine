@@ -71,7 +71,7 @@ func ClassifyMate(engineMate, bestMate int) MateOutcome {
 		return MateNotFound
 	case (engineMate > 0) != (bestMate > 0):
 		return MateWrong
-	case abs(engineMate) < abs(bestMate):
+	case max(engineMate, -engineMate) < max(bestMate, -bestMate):
 		return MateWrong
 	case engineMate == bestMate:
 		return MateBest
@@ -100,11 +100,4 @@ func (s *MateSummary) Add(o MateOutcome) {
 	case MateWrong:
 		s.Wrong++
 	}
-}
-
-func abs(x int) int {
-	if x < 0 {
-		return -x
-	}
-	return x
 }

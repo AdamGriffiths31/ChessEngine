@@ -51,20 +51,9 @@ Current bullet rating: about 2487, provisional after 24 games, December 2026.
 - NNUE built into the binary, with 768 inputs, a 256-neuron hidden layer for each side and SCReLU activation
 - An accumulator that adds and subtracts only the pieces that changed since the last evaluation
 - SIMD kernels for the hidden layer and output, compiled when `GOEXPERIMENT=simd` is set. On amd64 they run only when the CPU has AVX2. Otherwise the scalar kernels run.
-- The hand-written evaluation as a fallback, selected with the UCI option `EvalFile=hce`
+- An optional hand-written evaluation, selected with the UCI option `EvalFile=hce`
 - Training pipeline: self-play data generation (`cmd/datagen`), packing into binary records (`cmd/nnuepack`) and a
   CPU trainer (`cmd/nnuetrain`)
-
-### Performance optimizations
-
-- Object pools for move lists, which reduce garbage collection
-- Pre-computed tables for piece attacks and evaluation
-- Incremental updates for Zobrist hashes, material balance, and piece-square scores
-- Two-bucket transposition table that evicts the older, shallower entry
-- Moves packed from 80 to 32 bits in the transposition table
-- Pawn hash table that caches pawn structure scores
-- Lazy evaluation. If the material and piece-square score is above 1000cp in absolute value, evaluation returns that score. Otherwise it adds pawn and king terms, and it adds piece activity only when the score is still below 500cp
-- Transposition table statistics sampled on every 256th hash value
 
 ## Architecture
 
@@ -91,17 +80,6 @@ internal/
   ├── game/       # Game state management and move parsing
   └── testutil/   # Shared test helpers
 ```
-
-### Key components
-
-- `internal/search/` runs negamax with alpha-beta, LMR, null move pruning, and quiescence search.
-- `internal/search/transposition.go` holds the two-bucket transposition table with 32-bit packed moves.
-- `internal/nnue/` scores positions with the built-in network and an incrementally updated accumulator.
-- `internal/eval/` holds the hand-written fallback evaluation and static exchange evaluation.
-- `internal/movegen/` generates legal moves with magic bitboards and object pools.
-- `internal/search/move_ordering.go` orders moves with SEE, killer moves, and the history heuristic.
-- `internal/book/` reads Polyglot opening books.
-- `internal/uci/` implements the Universal Chess Interface protocol.
 
 ## Usage
 
@@ -197,7 +175,7 @@ compares two saves with [benchstat](https://pkg.go.dev/golang.org/x/perf/cmd/ben
 
 ### Run tests
 
-Pull requests and pushes to `main` run `go build`, `go vet`, and `go test -race -timeout 15m` twice, once with `GOEXPERIMENT=simd` and once without. They also run `gofmt -s -l .` and golangci-lint with `.golangci.yml`. Lint runs both with and without `GOEXPERIMENT=simd`. Push CI sets `PERFT_MAX_DEPTH=4`. A nightly job reruns the SIMD race tests when `main` has moved. That job uses the default perft cap of 5. The module toolchain is Go 1.27. `make` exports `GOEXPERIMENT=simd`, so its binaries and benchmarks use the SIMD kernels. A plain `go build` without the variable still compiles and uses the scalar kernels.
+Pull requests and pushes to `main` run `go build`, `go vet`, and `go test -race -timeout 15m` twice, once with `GOEXPERIMENT=simd` and once without. They also run golangci-lint with `.golangci.yml`, which includes the gofmt check. Lint runs both with and without `GOEXPERIMENT=simd`. Push CI sets `PERFT_MAX_DEPTH=4`. A nightly job reruns the SIMD race tests when `main` has moved. That job uses the default perft cap of 5. The module toolchain is Go 1.27. `make` exports `GOEXPERIMENT=simd`, so its binaries and benchmarks use the SIMD kernels. A plain `go build` without the variable still compiles and uses the scalar kernels.
 
 ```bash
 # Run all tests. Run them again without GOEXPERIMENT=simd to cover the scalar kernels.
@@ -233,9 +211,11 @@ GOEXPERIMENT=simd go test -run TestPerft ./internal/movegen
 
 - Iterative deepening with time management
 - Principal variation search
+- Two-bucket transposition table with 32-bit packed moves that evicts the older, shallower entry
 - Late move reductions from a pre-calculated table, adjusted by history scores
 - Aspiration windows that widen on a fail high or fail low
-- Null move pruning with a reduction of 2, or 3 from depth 6
+- Null move pruning with a reduction of 3 plus a third of the depth
+- Singular extensions for transposition table moves that beat every alternative
 - Reverse futility pruning through depth 6
 - Razoring at depth 1 with a 125cp margin
 - Futility pruning and late move pruning on quiet moves
@@ -269,7 +249,7 @@ it:
 - Bishop pair bonus
 - Rook bonuses for open files and the 7th rank
 - Passed pawn bonuses that grow with rank
-- Lazy evaluation that returns early when the material and piece-square score is already large
+- Lazy evaluation. If the material and piece-square score is above 1000cp in absolute value, evaluation returns that score. Otherwise it adds pawn and king terms, and it adds piece activity only when the score is still below 500cp
 
 ## Performance history
 

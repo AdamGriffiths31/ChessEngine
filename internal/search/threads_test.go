@@ -47,7 +47,7 @@ func TestThreadsFindMate(t *testing.T) {
 	t.Parallel()
 	b := testutil.MustFromFEN(t, "6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1")
 	result := newThreadedEngine(4).FindBestMove(context.Background(), b, movegen.White, Config{MaxDepth: 6})
-	if got := moveString(result.BestMove); got != "a1a8" {
+	if got := result.BestMove.UCI(); got != "a1a8" {
 		t.Errorf("best move = %s, want a1a8", got)
 	}
 }
@@ -61,7 +61,7 @@ func TestNodeLimitedSearchStaysOnOneThread(t *testing.T) {
 	one, four := search(1), search(4)
 	if four.Stats.HelperNodes != 0 || four.Stats.NodesSearched != one.Stats.NodesSearched || four.BestMove != one.BestMove {
 		t.Errorf("4 threads: %d+%d nodes, move %s; 1 thread: %d nodes, move %s",
-			four.Stats.NodesSearched, four.Stats.HelperNodes, moveString(four.BestMove), one.Stats.NodesSearched, moveString(one.BestMove))
+			four.Stats.NodesSearched, four.Stats.HelperNodes, four.BestMove.UCI(), one.Stats.NodesSearched, one.BestMove.UCI())
 	}
 }
 

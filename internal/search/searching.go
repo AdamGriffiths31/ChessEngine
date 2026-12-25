@@ -17,8 +17,9 @@ const (
 
 // searchingTable lists the moves that threads are searching right now, so
 // another thread can search something else first and then find the result in
-// the transposition table. A nil table lists nothing. It is only a hint: when threads race or a set is
-// full, a move may be missed and searched twice, which is harmless.
+// the transposition table. A nil table lists nothing. It is only a hint: when
+// threads race or a set is full, a move may be missed and searched twice, which
+// is harmless.
 type searchingTable struct {
 	sets [searchingSets][searchingWays]uint64
 }
@@ -39,10 +40,19 @@ type deferredMove struct {
 	number int
 }
 
-// nextMove returns the picker's next move with number 0, then the deferred ones.
-func (m *searchState) nextMove(picker *movePicker, deferred *[]deferredMove) (move board.Move, number int, ok bool) {
-	if move, ok = picker.next(m); ok || len(*deferred) == 0 {
-		return move, 0, ok
+// nextMove returns the picker's next move with number 0, then the deferred
+// ones. It skips the move a singular search leaves out.
+func (m *searchState) nextMove(n *nodeInfo, picker *movePicker, deferred *[]deferredMove) (move board.Move, number int, ok bool) {
+	for {
+		if move, ok = picker.next(m); !ok {
+			break
+		}
+		if !n.excluded.IsValid() || !sameMove(&move, &n.excluded) {
+			return move, 0, true
+		}
+	}
+	if len(*deferred) == 0 {
+		return board.Move{}, 0, false
 	}
 	first := (*deferred)[0]
 	*deferred = (*deferred)[1:]

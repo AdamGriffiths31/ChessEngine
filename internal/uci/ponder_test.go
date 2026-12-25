@@ -280,8 +280,7 @@ func TestPonderState_CancelUnlessHitSparesAHitSearch(t *testing.T) {
 	defer cancel()
 	p := &ponderState{cancel: cancel, hitLimit: time.Hour}
 
-	timer := p.hit()
-	defer timer.Stop()
+	p.hit()
 	p.cancelUnlessHit()
 	if ctx.Err() != nil {
 		t.Error("cancelUnlessHit cancelled a search already on the clock")
@@ -300,7 +299,7 @@ func TestPonderState_SoftClockStartsAtHit(t *testing.T) {
 		t.Errorf("softElapsed before ponderhit = %v, want 0", got)
 	}
 
-	p.hit().Stop()
+	p.hit()
 	time.Sleep(5 * time.Millisecond)
 	if got := p.softElapsed(); got <= 0 {
 		t.Errorf("softElapsed after ponderhit = %v, want it running", got)
@@ -317,7 +316,7 @@ func TestPonderState_OutcomeIsRecorded(t *testing.T) {
 	if got := p.outcome(); got != PonderMiss {
 		t.Errorf("outcome before ponderhit = %q, want %q", got, PonderMiss)
 	}
-	p.hit().Stop()
+	p.hit()
 	if got := p.outcome(); got != PonderHit {
 		t.Errorf("outcome after ponderhit = %q, want %q", got, PonderHit)
 	}

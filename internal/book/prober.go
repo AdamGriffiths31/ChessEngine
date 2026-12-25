@@ -19,23 +19,18 @@ type Prober struct {
 }
 
 // NewProber creates a Prober for one Polyglot file, or for the embedded
-// book when file is Builtin. The file is not read
-// until the first Probe call that falls within the opening phase (see
-// BookMoveLimit); an empty path never attempts to load anything and Probe
-// always reports a miss.
+// book when file is Builtin. The file is not read until the first Probe
+// call that falls within the opening phase (see BookMoveLimit).
 func NewProber(file string) *Prober {
 	return &Prober{file: file}
 }
 
 // Probe looks up a book move for the given position. It returns (move, true)
-// on a hit. It returns (nil, false) when: no book file was configured, the
-// position's full-move number is past BookMoveLimit, the book failed to
-// load, or the position simply is not in the book - all of these are
-// ordinary "no book move, fall back to search" outcomes for the caller.
+// on a hit. It returns (nil, false) when: the position's full-move number is
+// past BookMoveLimit, the book failed to load, or the position simply is not
+// in the book - all of these are ordinary "no book move, fall back to search"
+// outcomes for the caller.
 func (p *Prober) Probe(b *board.Board) (*board.Move, bool) {
-	if p.file == "" {
-		return nil, false
-	}
 	if b.GetFullMoveNumber() > BookMoveLimit {
 		return nil, false
 	}
@@ -45,8 +40,8 @@ func (p *Prober) Probe(b *board.Board) (*board.Move, bool) {
 		return nil, false
 	}
 
-	moves, err := p.book.LookupMove(GetPolyglotHash().HashPosition(b), b)
-	if err != nil {
+	moves := p.book.LookupMove(GetPolyglotHash().HashPosition(b), b)
+	if len(moves) == 0 {
 		return nil, false
 	}
 

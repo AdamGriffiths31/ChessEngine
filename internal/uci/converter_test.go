@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/AdamGriffiths31/ChessEngine/internal/board"
+	"github.com/AdamGriffiths31/ChessEngine/internal/testutil"
 )
 
 const (
@@ -56,10 +57,7 @@ func TestFromUCI(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			b, err := board.FromFEN(tt.fen)
-			if err != nil {
-				t.Fatalf("FromFEN: %v", err)
-			}
+			b := testutil.MustFromFEN(t, tt.fen)
 			got, err := FromUCI(tt.uci, b)
 			if err != nil {
 				t.Fatalf("FromUCI(%q): %v", tt.uci, err)
@@ -72,27 +70,22 @@ func TestFromUCI(t *testing.T) {
 }
 
 func TestFromUCIErrors(t *testing.T) {
-	start, err := board.FromFEN(board.StartFEN)
-	if err != nil {
-		t.Fatal(err)
-	}
+	start := testutil.MustFromFEN(t, board.StartFEN)
 
 	tests := []struct {
-		name  string
-		uci   string
-		board *board.Board
+		name string
+		uci  string
 	}{
-		{"too short", "e2", start},
-		{"too long", "e2e4qq", start},
-		{"invalid from square", "z9e4", start},
-		{"invalid to square", "e2z9", start},
-		{"no piece on from square", "e4e5", start},
-		{"nil board", "e2e4", nil},
+		{"too short", "e2"},
+		{"too long", "e2e4qq"},
+		{"invalid from square", "z9e4"},
+		{"invalid to square", "e2z9"},
+		{"no piece on from square", "e4e5"},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if _, err := FromUCI(tt.uci, tt.board); err == nil {
+			if _, err := FromUCI(tt.uci, start); err == nil {
 				t.Errorf("FromUCI(%q) succeeded, want an error", tt.uci)
 			}
 		})

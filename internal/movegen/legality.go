@@ -75,7 +75,7 @@ func isMoveLegal(b *board.Board, move board.Move, kingSquare int, pinnedPieces b
 	}
 
 	if pinnedPieces.HasBit(fromSquare) {
-		return board.GetLine(kingSquare, fromSquare).HasBit(toSquare) || board.GetLine(kingSquare, toSquare).HasBit(fromSquare)
+		return board.GetBetween(kingSquare, fromSquare).HasBit(toSquare) || board.GetBetween(kingSquare, toSquare).HasBit(fromSquare)
 	}
 
 	if move.IsEnPassant && !inCheck {

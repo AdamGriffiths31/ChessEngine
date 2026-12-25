@@ -9,29 +9,13 @@ type SEECalculator struct {
 	gain [32]int
 }
 
-// NewSEECalculator creates a new SEE calculator
-func NewSEECalculator() *SEECalculator {
-	return &SEECalculator{}
-}
-
-// SEE calculates the Static Exchange Evaluation for a move
+// SEE calculates the Static Exchange Evaluation for a capture
 // Returns the material balance after all exchanges on the target square
 // Positive values favor the side making the initial capture
 func (see *SEECalculator) SEE(b *board.Board, move board.Move) int {
-	if b == nil {
-		return 0
-	}
-	if !move.IsCapture {
-		return 0
-	}
-
 	depth := 0
 
 	see.gain[depth] = see.getPieceValue(move.Captured)
-
-	if move.IsEnPassant {
-		see.gain[depth] = see.getPieceValue(board.WhitePawn)
-	}
 
 	if move.HasPromotion() {
 		see.gain[depth] += see.getPieceValue(move.Promotion) - see.getPieceValue(move.Piece)
@@ -134,5 +118,5 @@ func (see *SEECalculator) getPieceValue(piece board.Piece) int {
 		return 10000
 	}
 
-	return abs(GetPieceValue(piece))
+	return AbsPieceValue(piece)
 }

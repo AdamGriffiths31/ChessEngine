@@ -28,14 +28,6 @@ func (p *plyState) orderBuffer(n int) []int {
 	return p.scores
 }
 
-func getAbsPieceValue(piece board.Piece) int {
-	value := eval.GetPieceValue(piece)
-	if value < 0 {
-		return -value
-	}
-	return value
-}
-
 type movePicker struct {
 	list     *movegen.MoveList
 	scores   []int
@@ -168,7 +160,7 @@ func (p *plyState) scoreCaptures(moveList *movegen.MoveList) {
 
 	for i := range moveList.Count {
 		move := &moveList.Moves[i]
-		buffer[i] = mvvLva(getAbsPieceValue(move.Captured), getAbsPieceValue(move.Piece))
+		buffer[i] = mvvLva(eval.AbsPieceValue(move.Captured), eval.AbsPieceValue(move.Piece))
 	}
 }
 
@@ -181,8 +173,8 @@ func (m *MinimaxEngine) getCaptureScore(b *board.Board, move board.Move) int {
 		return 0
 	}
 
-	victimValue := getAbsPieceValue(move.Captured)
-	attackerValue := getAbsPieceValue(move.Piece)
+	victimValue := eval.AbsPieceValue(move.Captured)
+	attackerValue := eval.AbsPieceValue(move.Piece)
 
 	mvvLvaScore := mvvLva(victimValue, attackerValue)
 

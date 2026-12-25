@@ -6,10 +6,7 @@ import (
 	"github.com/AdamGriffiths31/ChessEngine/internal/board"
 )
 
-const (
-	preAllocCapacity  = 128
-	maxPooledCapacity = 512
-)
+const preAllocCapacity = 128
 
 var moveListPool = sync.Pool{
 	New: func() any {
@@ -25,15 +22,7 @@ func GetMoveList() *MoveList {
 }
 
 // ReleaseMoveList returns a MoveList to the pool for reuse.
-// Lists with excessive capacity are discarded to prevent memory bloat.
-// Safe to call with nil - will be ignored.
 func ReleaseMoveList(ml *MoveList) {
-	if ml == nil {
-		return
-	}
-
-	if cap(ml.Moves) <= maxPooledCapacity {
-		ml.Clear()
-		moveListPool.Put(ml)
-	}
+	ml.Clear()
+	moveListPool.Put(ml)
 }

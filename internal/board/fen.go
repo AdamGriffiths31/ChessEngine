@@ -11,10 +11,6 @@ const StartFEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 
 // FromFEN creates a new board from FEN (Forsyth-Edwards Notation) string
 func FromFEN(fen string) (*Board, error) {
-	if fen == "" {
-		return nil, errors.New("invalid FEN: missing board position")
-	}
-
 	parts := strings.Split(fen, " ")
 	boardPart := parts[0]
 	ranks := strings.Split(boardPart, "/")
@@ -35,9 +31,6 @@ func FromFEN(fen string) (*Board, error) {
 
 			if char >= '1' && char <= '8' {
 				file += int(char - '0')
-				if file > 8 {
-					return nil, errors.New("invalid FEN: too many files in rank")
-				}
 			} else {
 				piece := Piece(char)
 				if char > 0xFF || pieceIndexes[piece] < 0 {
@@ -84,8 +77,6 @@ func FromFEN(fen string) (*Board, error) {
 			board.fullMoveNumber = fullMove
 		}
 	}
-
-	board.InitializeEvalScoresFromPosition()
 
 	return board, nil
 }
