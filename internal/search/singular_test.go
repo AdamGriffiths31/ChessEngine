@@ -33,11 +33,8 @@ func TestExcludingTheOnlyMoveFailsLow(t *testing.T) {
 	engine := NewMinimaxEngine()
 	engine.SetTranspositionTableSize(1)
 	b := testutil.MustFromFEN(t, "7k/8/6K1/8/8/8/8/R7 b - - 0 1")
-	b.SetHashUpdater(engine)
-	b.InitializeHashFromPosition(engine.zobrist.HashPosition)
-	state := searchState{MinimaxEngine: engine, board: b, done: context.Background().Done()}
+	state := engine.newSearchState(context.Background(), b, Config{})
 	state.prepareStack(10)
-	state.seedRepetitionHistory([]uint64{b.GetHash()})
 
 	const ply = 2
 	state.plies[ply].excluded = board.Move{From: sq(7, 7), To: sq(6, 7), Piece: board.BlackKing}
@@ -48,4 +45,15 @@ func TestExcludingTheOnlyMoveFailsLow(t *testing.T) {
 	if _, found := engine.transpositionTable.Probe(b.GetHash()); found {
 		t.Error("the excluded search stored an entry for the full position")
 	}
+}
+
+// Null move used to step past the last ply before the ply limit was checked.
+func TestNegamaxStopsAtTheLastPly(t *testing.T) {
+	t.Parallel()
+	engine := NewMinimaxEngine()
+	engine.SetTranspositionTableSize(1)
+	b := testutil.MustFromFEN(t, "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKB1R w KQkq - 0 1")
+	state := engine.newSearchState(context.Background(), b, Config{})
+	state.prepareStack(MaxSearchPly)
+	state.negamax(movegen.White, 6, -20000, -19000, MaxSearchPly-1, false)
 }

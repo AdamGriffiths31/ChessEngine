@@ -96,3 +96,19 @@ func TestInterruptedIterationKeepsFinishedRootMove(t *testing.T) {
 	}
 	t.Fatal("no interruption point reported the mate proven by a finished root move")
 }
+
+// A node interrupted before its first move has found no legal move yet, which
+// must not be stored as stalemate.
+func TestCancelledNodeStoresNoDraw(t *testing.T) {
+	t.Parallel()
+	engine := NewMinimaxEngine()
+	engine.SetTranspositionTableSize(1)
+	b := testutil.MustFromFEN(t, "r4rk1/1pp1qppp/p1np1n2/2b1p1B1/2B1P1b1/P1NP1N2/1PP1QPPP/R4RK1 w - - 0 10")
+	state := engine.newSearchState(context.Background(), b, Config{})
+	state.prepareStack(10)
+	state.cancelled = true
+	state.negamax(movegen.White, 4, -scoreInfinity, scoreInfinity, 2, false)
+	if entry, found := engine.transpositionTable.Probe(b.GetHash()); found {
+		t.Errorf("cancelled search stored score %d", entry.Score)
+	}
+}

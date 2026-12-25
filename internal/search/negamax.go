@@ -97,6 +97,11 @@ func (m *searchState) negamax(player movegen.Player, depth int, alpha, beta eval
 		return m.quiescenceBody(player, alpha, beta, ply, hash, inCheck)
 	}
 
+	// Null move and singular searches below use this ply and the next one.
+	if ply >= MaxSearchPly-1 {
+		return m.quiescence(player, alpha, beta, ply)
+	}
+
 	n := nodeInfo{
 		hash: hash, player: player, depth: depth, ply: ply,
 		alpha: alpha, beta: beta, collectPV: collectPV, inCheck: inCheck,
@@ -119,10 +124,6 @@ func (m *searchState) negamax(player movegen.Player, depth int, alpha, beta eval
 			return score
 		}
 	}
-	if ply >= MaxSearchPly-1 {
-		return m.quiescence(player, alpha, beta, ply)
-	}
-
 	if isCandidate {
 		if score, done := m.trySingular(&n, candidate); done {
 			return score
@@ -517,7 +518,8 @@ func (m *searchState) handleNoLegalMoves(n *nodeInfo) eval.EvaluationScore {
 	if n.inCheck {
 		score = -eval.MateScore + eval.EvaluationScore(n.ply)
 	}
-	if n.depth > 0 && m.transpositionTable != nil {
+	// A cancelled search may stop before it finds a legal move.
+	if n.depth > 0 && !m.cancelled && m.transpositionTable != nil {
 		m.transpositionTable.Store(n.hash, n.depth, scoreToTT(score, n.ply), EntryExact, board.Move{})
 	}
 	return score
