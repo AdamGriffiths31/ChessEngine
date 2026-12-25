@@ -219,6 +219,7 @@ GOEXPERIMENT=simd go test -run TestPerft ./internal/movegen
 
 - Node rate: about 1.4M nodes/second in the last recorded STS run with the network, on the development machine
 - Search depth: the last recorded STS run averaged depth 17 at 5 seconds a move
+- Threads: the UCI `Threads` option defaults to 1. Extra threads search the same position and share the transposition table
 - Memory: the UCI `Hash` option defaults to 128MB. The pawn hash table is about 256KB
 
 ### Engine strength

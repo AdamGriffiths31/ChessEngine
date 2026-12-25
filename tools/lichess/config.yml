@@ -46,6 +46,7 @@ engine:                            # Engine settings.
 
   uci_options:                     # Arbitrary UCI options passed to the engine.
     Hash: 128                      # Max memory (in megabytes) the engine can allocate.
+    Threads: 4                     # CPU cores used while thinking. 8 was not measurably stronger.
   silence_stderr: false            # Some engines (yes you, Leela) are very noisy.
 
 abort_time: 30                     # Time to abort a game in seconds when there is no activity.
