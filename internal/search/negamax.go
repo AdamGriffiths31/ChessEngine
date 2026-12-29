@@ -1,8 +1,6 @@
 package search
 
 import (
-	"cmp"
-
 	"github.com/AdamGriffiths31/ChessEngine/internal/board"
 	"github.com/AdamGriffiths31/ChessEngine/internal/eval"
 	"github.com/AdamGriffiths31/ChessEngine/internal/movegen"
@@ -196,7 +194,9 @@ func (m *searchState) searchMoves(n *nodeInfo, ttMove board.Move) eval.Evaluatio
 	}
 	picker := m.newMovePicker(n, ttMove)
 	defer movegen.ReleaseMoveList(picker.list)
-	searched, quiets := 0, 0
+	// placed counts the moves searched or put off so far. It gives each move
+	// its number for late move reductions.
+	searched, placed, quiets := 0, 0, 0
 	hasLegal := false
 	searching := m.searchingAt(n.depth)
 	var deferred []deferredMove
@@ -223,9 +223,10 @@ func (m *searchState) searchMoves(n *nodeInfo, ttMove board.Move) eval.Evaluatio
 			continue
 		}
 		if searching.shouldDefer(n.hash, next, searched) {
-			deferred = append(deferred, deferredMove{move, searched + 1, givesCheck})
-			// Count it now, so the moves after it are pruned as usual.
+			// Count it now, so the moves after it are pruned and reduced as usual.
+			placed++
 			quiets += quietCount(move)
+			deferred = append(deferred, deferredMove{move, placed, givesCheck})
 			continue
 		}
 		undo, ok := m.tryMove(move, n.player)
@@ -250,18 +251,20 @@ func (m *searchState) searchMoves(n *nodeInfo, ttMove board.Move) eval.Evaluatio
 		}
 
 		searched++
+		if next.number == 0 {
+			placed++
+			quiets += quietCount(move)
+			next.number = placed
+		}
 		m.addHistory(b.GetHash())
 		if n.collectPV {
 			m.plies[n.ply+1].clearPV()
 		}
 		searching.add(n.hash, move)
-		score := m.searchChild(n, move, givesCheck, cmp.Or(next.number, searched), alpha)
+		score := m.searchChild(n, move, givesCheck, next.number, alpha)
 		searching.remove(n.hash, move)
 		b.UnmakeMove(undo)
 		m.removeHistory()
-		if next.number == 0 {
-			quiets += quietCount(move)
-		}
 		if score > bestScore {
 			bestScore, bestMove = score, move
 		}

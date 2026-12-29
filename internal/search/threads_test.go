@@ -229,3 +229,54 @@ func TestResizingTheTableDropsHelpers(t *testing.T) {
 		}
 	}
 }
+
+// Deferred moves, and the moves after them, keep their place in the move
+// order, so late move reductions are the same as without deferral.
+func TestDeferredMovesKeepTheirReductions(t *testing.T) {
+	t.Parallel()
+	// A pawn ending where every move fails low and stores its search depth.
+	const fen = "8/pp3k2/2p2p2/3p1p2/3P1P2/2P1K1P1/PP6/8 w - - 0 1"
+	// search returns the depth each quiet move was searched to at one node
+	// while another thread is searching the listed moves.
+	search := func(listed ...board.Move) (moves []board.Move, depths []int) {
+		engine := newThreadedEngine(1)
+		engine.searching = &searchingTable{}
+		b := testutil.MustFromFEN(t, fen)
+		state := engine.newSearchState(context.Background(), b, Config{})
+		state.prepareStack(20)
+		for _, move := range listed {
+			engine.searching.add(b.GetHash(), move)
+		}
+		alpha := engine.evaluator.Evaluate(b) + 100
+		n := nodeInfo{
+			hash: b.GetHash(), player: movegen.White, depth: 6, ply: 2,
+			alpha: alpha, beta: alpha + 1, stmEval: alpha - 100,
+		}
+		state.searchMoves(&n, board.Move{})
+
+		legal := movegen.GenerateAllMoves(b, movegen.White)
+		defer movegen.ReleaseMoveList(legal)
+		for _, move := range legal.Moves[:legal.Count] {
+			undo, ok := state.tryMove(move, movegen.White)
+			if !ok {
+				continue
+			}
+			if entry, found := engine.transpositionTable.Probe(b.GetHash()); found && move.IsQuiet() {
+				moves, depths = append(moves, move), append(depths, entry.GetDepth())
+			}
+			b.UnmakeMove(undo)
+		}
+		return moves, depths
+	}
+
+	moves, want := search()
+	if len(want) == 0 || slices.Min(want) == slices.Max(want) {
+		t.Fatalf("searched to depths %v, want some moves reduced", want)
+	}
+	for size := range moves {
+		_, got := search(moves[:size+1]...)
+		if !slices.Equal(got, want) {
+			t.Errorf("with %d moves put off: searched to depths %v, want %v", size+1, got, want)
+		}
+	}
+}
