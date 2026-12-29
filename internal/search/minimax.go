@@ -122,6 +122,8 @@ func (m *MinimaxEngine) SetEvaluator(eval eval.Evaluator) {
 
 // SetTranspositionTableSize initializes the transposition table with the given size in MB
 func (m *MinimaxEngine) SetTranspositionTableSize(sizeMB int) {
+	// The helpers still refer to the old table.
+	m.helpers = nil
 	if sizeMB <= 0 {
 		m.transpositionTable = nil
 		return

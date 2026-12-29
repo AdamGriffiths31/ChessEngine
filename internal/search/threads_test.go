@@ -2,7 +2,9 @@ package search
 
 import (
 	"context"
+	"slices"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -133,6 +135,97 @@ func TestSearchingTable(t *testing.T) {
 		table.remove(i*searchingSets, move)
 		if table.has(i*searchingSets, move) {
 			t.Errorf("position %d still listed after remove", i)
+		}
+	}
+}
+
+// evalSpy records the positions it evaluates.
+type evalSpy struct {
+	eval.Evaluator
+	seen map[uint64]bool
+}
+
+func (e *evalSpy) Evaluate(b *board.Board) eval.EvaluationScore {
+	e.seen[b.GetHash()] = true
+	return e.Evaluator.Evaluate(b)
+}
+
+// A move that another thread is searching is put off, not dropped: late move
+// pruning must treat it as if it had kept its place in the move order.
+func TestDeferredMovesAreStillSearched(t *testing.T) {
+	t.Parallel()
+	// search returns the quiet moves searched at one node while another
+	// thread is searching the listed moves.
+	search := func(listed ...board.Move) (moves []board.Move) {
+		engine := newThreadedEngine(1)
+		spy := &evalSpy{engine.evaluator, map[uint64]bool{}}
+		engine.SetEvaluator(spy)
+		engine.searching = &searchingTable{}
+		b := testutil.MustFromFEN(t, threadsFEN)
+		state := engine.newSearchState(context.Background(), b, Config{})
+		state.prepareStack(10)
+		for _, move := range listed {
+			engine.searching.add(b.GetHash(), move)
+		}
+		alpha := engine.evaluator.Evaluate(b) + 300
+		n := nodeInfo{
+			hash: b.GetHash(), player: movegen.White, depth: 3, ply: 2,
+			alpha: alpha, beta: alpha + 1, stmEval: alpha - 300, lmpLimit: 12,
+		}
+		state.searchMoves(&n, board.Move{})
+
+		legal := movegen.GenerateAllMoves(b, movegen.White)
+		defer movegen.ReleaseMoveList(legal)
+		for _, move := range legal.Moves[:legal.Count] {
+			undo, ok := state.tryMove(move, movegen.White)
+			if !ok {
+				continue
+			}
+			if spy.seen[b.GetHash()] && move.IsQuiet() {
+				moves = append(moves, move)
+			}
+			b.UnmakeMove(undo)
+		}
+		return moves
+	}
+
+	want := search()
+	if len(want) != 12 {
+		t.Fatalf("searched %d quiet moves, want 12 so that late move pruning is reached", len(want))
+	}
+	for _, listed := range append([][]board.Move{want}, slices.Collect(slices.Chunk(want, 1))...) {
+		if got := search(listed...); !slices.Equal(got, want) {
+			t.Errorf("with %d moves put off, first %s: did not search the usual quiet moves",
+				len(listed), listed[0].UCI())
+		}
+	}
+}
+
+func TestHelpersDoNotCallTheTimingCallback(t *testing.T) {
+	t.Parallel()
+	var calls atomic.Int64
+	b := testutil.MustFromFEN(t, threadsFEN)
+	result := newThreadedEngine(4).FindBestMove(context.Background(), b, movegen.White, Config{
+		MaxDepth: 8, SoftTime: time.Hour,
+		SoftElapsed: func() time.Duration { calls.Add(1); return 0 },
+	})
+	if got, most := calls.Load(), int64(len(result.Stats.Iterations)); got > most {
+		t.Errorf("timing callback ran %d times in %d iterations of the main thread", got, most)
+	}
+}
+
+func TestResizingTheTableDropsHelpers(t *testing.T) {
+	t.Parallel()
+	for _, sizeMB := range []int{1, 0} {
+		engine := newThreadedEngine(2)
+		b := testutil.MustFromFEN(t, threadsFEN)
+		engine.FindBestMove(context.Background(), b, movegen.White, Config{MaxDepth: 3})
+		if len(engine.helpers) == 0 {
+			t.Fatal("search started no helpers")
+		}
+		engine.SetTranspositionTableSize(sizeMB)
+		if len(engine.helpers) != 0 {
+			t.Errorf("size %d MB: helpers still hold the old table", sizeMB)
 		}
 	}
 }

@@ -34,29 +34,32 @@ func (m *searchState) searchingAt(depth int) *searchingTable {
 }
 
 // deferredMove is a move put off until the end of the move list. number is
-// its place in the original order, which sets its late move reduction.
+// its place in the original order, which sets its late move reduction. It has
+// already passed the pruning tests, so it is not tested again.
 type deferredMove struct {
-	move   board.Move
-	number int
+	move       board.Move
+	number     int
+	givesCheck bool
 }
 
 // nextMove returns the picker's next move with number 0, then the deferred
 // ones. It skips the move a singular search leaves out.
-func (m *searchState) nextMove(n *nodeInfo, picker *movePicker, deferred *[]deferredMove) (move board.Move, number int, ok bool) {
+func (m *searchState) nextMove(n *nodeInfo, picker *movePicker, deferred *[]deferredMove) (next deferredMove, ok bool) {
 	for {
-		if move, ok = picker.next(m); !ok {
+		move, ok := picker.next(m)
+		if !ok {
 			break
 		}
 		if !n.excluded.IsValid() || !sameMove(&move, &n.excluded) {
-			return move, 0, true
+			return deferredMove{move: move}, true
 		}
 	}
 	if len(*deferred) == 0 {
-		return board.Move{}, 0, false
+		return deferredMove{}, false
 	}
-	first := (*deferred)[0]
+	next = (*deferred)[0]
 	*deferred = (*deferred)[1:]
-	return first.move, first.number, true
+	return next, true
 }
 
 // searchingKey identifies move in the position with the given hash.
@@ -80,9 +83,10 @@ func (t *searchingTable) has(hash uint64, move board.Move) bool {
 }
 
 // shouldDefer reports whether another thread is searching move. The first
-// move of a node is never put off, because the others need its score.
-func (t *searchingTable) shouldDefer(hash uint64, move board.Move, searched int) bool {
-	return searched > 0 && t.has(hash, move)
+// move of a node is never put off, because the others need its score, and no
+// move is put off twice.
+func (t *searchingTable) shouldDefer(hash uint64, next deferredMove, searched int) bool {
+	return searched > 0 && next.number == 0 && t.has(hash, next.move)
 }
 
 func (t *searchingTable) add(hash uint64, move board.Move) {

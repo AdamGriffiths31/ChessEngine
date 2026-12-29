@@ -201,12 +201,13 @@ func (m *searchState) searchMoves(n *nodeInfo, ttMove board.Move) eval.Evaluatio
 	searching := m.searchingAt(n.depth)
 	var deferred []deferredMove
 	for !m.cancelled {
-		move, number, ok := m.nextMove(n, &picker, &deferred)
+		next, ok := m.nextMove(n, &picker, &deferred)
 		if !ok {
 			break
 		}
 
-		givesCheck, counter := m.classifyMove(n, move, alpha, quiets)
+		move := next.move
+		givesCheck, counter := m.classifyMove(n, next, alpha, quiets)
 		if counter != nil {
 			// Quiescence needs one legal move. Full search needs one searched
 			// move before it can skip legality checks on later quiets.
@@ -221,8 +222,10 @@ func (m *searchState) searchMoves(n *nodeInfo, ttMove board.Move) eval.Evaluatio
 			(*counter)++
 			continue
 		}
-		if number == 0 && searching.shouldDefer(n.hash, move, searched) {
-			deferred = append(deferred, deferredMove{move, searched + 1})
+		if searching.shouldDefer(n.hash, next, searched) {
+			deferred = append(deferred, deferredMove{move, searched + 1, givesCheck})
+			// Count it now, so the moves after it are pruned as usual.
+			quiets += quietCount(move)
 			continue
 		}
 		undo, ok := m.tryMove(move, n.player)
@@ -252,12 +255,12 @@ func (m *searchState) searchMoves(n *nodeInfo, ttMove board.Move) eval.Evaluatio
 			m.plies[n.ply+1].clearPV()
 		}
 		searching.add(n.hash, move)
-		score := m.searchChild(n, move, givesCheck, cmp.Or(number, searched), alpha)
+		score := m.searchChild(n, move, givesCheck, cmp.Or(next.number, searched), alpha)
 		searching.remove(n.hash, move)
 		b.UnmakeMove(undo)
 		m.removeHistory()
-		if move.IsQuiet() {
-			quiets++
+		if next.number == 0 {
+			quiets += quietCount(move)
 		}
 		if score > bestScore {
 			bestScore, bestMove = score, move
@@ -279,6 +282,13 @@ func (m *searchState) searchMoves(n *nodeInfo, ttMove board.Move) eval.Evaluatio
 	return m.finishMoves(n, searched, bestScore, bestMove)
 }
 
+func quietCount(move board.Move) int {
+	if move.IsQuiet() {
+		return 1
+	}
+	return 0
+}
+
 func (m *searchState) finishMoves(n *nodeInfo, searched int, bestScore eval.EvaluationScore, bestMove board.Move) eval.EvaluationScore {
 	if n.depth > 0 {
 		if searched == 0 {
@@ -298,8 +308,11 @@ func (m *searchState) finishMoves(n *nodeInfo, searched int, bestScore eval.Eval
 
 // classifyMove shares the result of MoveGivesCheck between pruning and LMR.
 // Delay updating the pruning counter until any required legality test passes.
-func (m *searchState) classifyMove(n *nodeInfo, move board.Move, alpha eval.EvaluationScore, quiets int) (givesCheck bool, counter *int64) {
+func (m *searchState) classifyMove(n *nodeInfo, next deferredMove, alpha eval.EvaluationScore, quiets int) (givesCheck bool, counter *int64) {
+	move := next.move
 	switch {
+	case next.number > 0:
+		return next.givesCheck, nil
 	case n.inCheck:
 		return false, nil
 	case n.depth == 0:

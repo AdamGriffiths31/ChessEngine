@@ -159,7 +159,7 @@ func (m *searchState) searchRootMoves(rs *rootSearch, depth int, alpha, beta eva
 		candidate := &rs.moves[order[pos]]
 		move := candidate.Move
 		candidate.Score, candidate.exact = -scoreInfinity, false
-		if pos < len(rs.moves) && searching.shouldDefer(rootHash, move, searched) {
+		if pos < len(rs.moves) && searching.shouldDefer(rootHash, deferredMove{move: move}, searched) {
 			order = append(order, order[pos])
 			continue
 		}

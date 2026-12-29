@@ -51,7 +51,7 @@ func (m *MinimaxEngine) startHelpers(ctx context.Context, b *board.Board, player
 
 	m.searching = &searchingTable{}
 	// Only the main thread decides when the time is used up.
-	config.SoftTime = 0
+	config.SoftTime, config.SoftElapsed = 0, nil
 	ctx, cancel := context.WithCancel(ctx)
 	nodes := make([]int64, len(m.helpers))
 	var wg sync.WaitGroup
