@@ -84,7 +84,6 @@ help:
 	@echo "  clean         - Remove build artifacts"
 	@echo "  clean-all     - Clean everything including logs and results"
 	@echo "  install       - Install binaries to GOPATH/bin"
-	@echo "  deps          - Download dependencies"
 	@echo "  check-deps    - Check if required tools are installed"
 	@echo ""
 	@echo "Variables:"
@@ -106,11 +105,6 @@ benchbin: $(TOOLS_DIR)/bin $(GOTMPDIR_DIR) $(GOCACHE_DIR)
 	$(GO) build $(GOBUILDFLAGS) -o $(BENCH_BINARY) ./cmd/bench
 
 # Development targets
-.PHONY: deps
-deps:
-	@echo "Downloading dependencies..."
-	$(GO) mod download
-
 .PHONY: mod
 mod:
 	@echo "Tidying modules..."
@@ -119,7 +113,6 @@ mod:
 .PHONY: fmt
 fmt:
 	@echo "Formatting code..."
-	$(GO) fmt ./...
 	gofmt -s -w .
 
 .PHONY: vet

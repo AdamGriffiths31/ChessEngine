@@ -32,14 +32,14 @@ type STSSuiteResult struct {
 
 // STSScorer handles scoring EPD positions using an AI engine
 type STSScorer struct {
-	engine  search.Engine
+	engine  *search.MinimaxEngine
 	config  search.Config
 	clearTT bool
 }
 
 // NewSTSScorer creates an STS scorer. With clearTT set, search state is
 // cleared before each position.
-func NewSTSScorer(engine search.Engine, config search.Config, clearTT bool) *STSScorer {
+func NewSTSScorer(engine *search.MinimaxEngine, config search.Config, clearTT bool) *STSScorer {
 	return &STSScorer{engine: engine, config: config, clearTT: clearTT}
 }
 
@@ -52,52 +52,36 @@ func (scorer *STSScorer) ScorePosition(ctx context.Context, position *Position) 
 
 	duration := time.Since(startTime)
 
-	engineMoveStr := moveToString(searchResult.BestMove)
-
-	algebraicMove := scorer.moveToAlgebraic(position.Board, searchResult.BestMove)
-
-	score := scorer.calculateScore(position, searchResult.BestMove, engineMoveStr, algebraicMove)
-
 	return STSResult{
 		Position:      position,
-		EngineMoveStr: engineMoveStr + "/" + algebraicMove,
-		Score:         score,
+		EngineMoveStr: searchResult.BestMove.UCI() + "/" + moveToAlgebraic(searchResult.BestMove),
+		Score:         calculateScore(position, searchResult.BestMove),
 		Result:        searchResult,
 		TestDuration:  duration,
 	}
 }
 
-func (scorer *STSScorer) matchesExpected(engineMove board.Move, engineMoveStr, algebraicMove, expected string) bool {
-	return engineMoveStr == expected ||
-		algebraicMove == expected ||
-		scorer.moveMatches(engineMove, expected)
-}
-
-func (scorer *STSScorer) calculateScore(position *Position, engineMove board.Move, engineMoveStr, algebraicMove string) int {
+func calculateScore(position *Position, engineMove board.Move) int {
 	if len(position.MoveScores) > 0 {
 		for _, moveScore := range position.MoveScores {
-			if scorer.matchesExpected(engineMove, engineMoveStr, algebraicMove, moveScore.Move) {
+			if moveMatches(engineMove, moveScore.Move) {
 				return moveScore.Points
 			}
 		}
-	} else if position.BestMove != "" && scorer.matchesExpected(engineMove, engineMoveStr, algebraicMove, position.BestMove) {
+	} else if position.BestMove != "" && moveMatches(engineMove, position.BestMove) {
 		return 10
 	}
 
-	if position.AvoidMove != "" && scorer.matchesExpected(engineMove, engineMoveStr, algebraicMove, position.AvoidMove) {
+	if position.AvoidMove != "" && moveMatches(engineMove, position.AvoidMove) {
 		return 0
 	}
 
 	return 1
 }
 
-func moveToString(move board.Move) string {
-	return move.From.String() + move.To.String()
-}
-
 var sanPattern = regexp.MustCompile(`^([KQRBN])?([a-h])?([1-8])?x?([a-h][1-8])(?:=?([QRBNqrbn]))?$`)
 
-func (scorer *STSScorer) moveMatches(engineMove board.Move, expectedMove string) bool {
+func moveMatches(engineMove board.Move, expectedMove string) bool {
 	expectedMove = strings.TrimRight(expectedMove, "+#!?")
 
 	switch expectedMove {
@@ -156,9 +140,7 @@ func (scorer *STSScorer) ScoreSuite(ctx context.Context, positions []*Position, 
 
 	for _, position := range positions {
 		if scorer.clearTT {
-			if minimaxEngine, ok := scorer.engine.(*search.MinimaxEngine); ok {
-				minimaxEngine.ClearSearchState()
-			}
+			scorer.engine.ClearSearchState()
 		}
 
 		result := scorer.ScorePosition(ctx, position)
@@ -178,9 +160,8 @@ func (scorer *STSScorer) ScoreSuite(ctx context.Context, positions []*Position, 
 	}
 }
 
-func (scorer *STSScorer) moveToAlgebraic(board *board.Board, move board.Move) string {
-	piece := board.PieceAt(move.From)
-
+// moveToAlgebraic renders move in SAN for display, without disambiguation or check marks.
+func moveToAlgebraic(move board.Move) string {
 	if move.IsCastling {
 		if move.To.File == 6 {
 			return "O-O"
@@ -188,50 +169,22 @@ func (scorer *STSScorer) moveToAlgebraic(board *board.Board, move board.Move) st
 		return "O-O-O"
 	}
 
-	pieceChar := ""
-	switch piece {
-	case 'K', 'k':
-		pieceChar = "K"
-	case 'Q', 'q':
-		pieceChar = "Q"
-	case 'R', 'r':
-		pieceChar = "R"
-	case 'B', 'b':
-		pieceChar = "B"
-	case 'N', 'n':
-		pieceChar = "N"
-	case 'P', 'p':
-		pieceChar = ""
-	}
-
-	toSquare := move.To.String()
-
-	isCapture := board.PieceAt(move.To) != '.' || move.IsEnPassant
-
-	algebraic := pieceChar
-
-	if piece == 'P' || piece == 'p' {
-		if isCapture {
-			algebraic = string('a'+rune(move.From.File)) + "x"
+	algebraic := ""
+	switch move.Piece {
+	case board.WhitePawn, board.BlackPawn:
+		if move.IsCapture {
+			algebraic = string('a' + rune(move.From.File))
 		}
-	} else if isCapture {
+	case 0: // no legal move
+	default:
+		algebraic = strings.ToUpper(string(move.Piece))
+	}
+	if move.IsCapture {
 		algebraic += "x"
 	}
-
-	algebraic += toSquare
-
-	if move.Promotion != '.' {
-		switch move.Promotion {
-		case 'Q', 'q':
-			algebraic += "=Q"
-		case 'R', 'r':
-			algebraic += "=R"
-		case 'B', 'b':
-			algebraic += "=B"
-		case 'N', 'n':
-			algebraic += "=N"
-		}
+	algebraic += move.To.String()
+	if move.HasPromotion() {
+		algebraic += "=" + strings.ToUpper(string(move.Promotion))
 	}
-
 	return algebraic
 }

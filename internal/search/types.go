@@ -1,12 +1,10 @@
 package search
 
 import (
-	"context"
 	"time"
 
 	"github.com/AdamGriffiths31/ChessEngine/internal/board"
 	"github.com/AdamGriffiths31/ChessEngine/internal/eval"
-	"github.com/AdamGriffiths31/ChessEngine/internal/movegen"
 )
 
 // Config configures the search parameters
@@ -37,11 +35,4 @@ type Result struct {
 	BestMove board.Move
 	Score    eval.EvaluationScore
 	Stats    Stats
-}
-
-// Engine defines the interface for a chess AI engine
-type Engine interface {
-	FindBestMove(ctx context.Context, b *board.Board, player movegen.Player, config Config) Result
-
-	SetEvaluator(evaluator eval.Evaluator)
 }

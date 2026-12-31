@@ -13,10 +13,6 @@ import (
 
 const envDebugLog = "CHESS_DEBUG_LOG"
 
-func debugLogDefault() string {
-	return os.Getenv(envDebugLog)
-}
-
 // stdout is never touched, since it is the UCI protocol channel.
 func setupLogging(debugLogPath string) (closeFn func(), err error) {
 	if debugLogPath == "" {
@@ -24,7 +20,7 @@ func setupLogging(debugLogPath string) (closeFn func(), err error) {
 		return func() {}, nil
 	}
 
-	f, err := os.OpenFile(filepath.Clean(debugLogPath), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0600)
+	f, err := os.OpenFile(filepath.Clean(debugLogPath), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0600) //nolint:gosec // path is the log file the user named
 	if err != nil {
 		return nil, fmt.Errorf("failed to open debug log file %s: %w", debugLogPath, err)
 	}
@@ -41,7 +37,7 @@ func main() {
 }
 
 func run() error {
-	debugLogPath := flag.String("debug-log", debugLogDefault(), "path to append JSON logs to, one record per move plus the UCI transcript (default: $"+envDebugLog+"; if empty, text warnings to stderr)")
+	debugLogPath := flag.String("debug-log", os.Getenv(envDebugLog), "path to append JSON logs to, one record per move plus the UCI transcript (default: $"+envDebugLog+"; if empty, text warnings to stderr)")
 	flag.Parse()
 
 	closeLog, err := setupLogging(*debugLogPath)

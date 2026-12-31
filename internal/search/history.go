@@ -18,17 +18,13 @@ type HistoryTable struct {
 	table [64][64]int32
 }
 
-// NewHistoryTable creates a new history table
-func NewHistoryTable() *HistoryTable {
-	return &HistoryTable{}
-}
-
 // Bonus credits a quiet move that caused a beta cutoff.
 func (h *HistoryTable) Bonus(move board.Move, depth int) {
 	h.apply(move, int32(depth*depth))
 }
 
-// Malus penalizes a quiet move that was searched but did not cause the cutoff.
+// Malus penalizes a quiet move ordered before the cutoff move, even if pruning
+// skipped it.
 func (h *HistoryTable) Malus(move board.Move, depth int) {
 	h.apply(move, -int32(depth*depth))
 }

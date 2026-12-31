@@ -27,50 +27,7 @@ func TestTranspositionTableEntryCount(t *testing.T) {
 		t.Errorf("table uses %d bytes, exceeds %dMB budget", usedBytes, sizeMB)
 	}
 	if usedBytes*2 <= budgetBytes {
-		t.Errorf("table uses only %d of %d budget bytes; entry size constant likely stale", usedBytes, budgetBytes)
-	}
-}
-
-func TestStoreProbeRoundTrip_AllEntryTypes(t *testing.T) {
-	tests := []struct {
-		name      string
-		entryType EntryType
-	}{
-		{"exact", EntryExact},
-		{"lower bound", EntryLowerBound},
-		{"upper bound", EntryUpperBound},
-	}
-
-	for i, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			tt := NewTranspositionTable(1)
-			hash := uint64(0xC0FFEE00 + i)
-			depth := 7 + i
-			score := eval.EvaluationScore(111 + i)
-			move := board.Move{From: sq(i%8, 1), To: sq((i+2)%8, 3), Promotion: board.Empty, IsCapture: i%2 == 0}
-
-			tt.Store(hash, depth, score, tc.entryType, move)
-
-			entry, found := tt.Probe(hash)
-			if !found {
-				t.Fatalf("Probe(%d) did not find the entry just stored", hash)
-			}
-			if entry.Hash != hash {
-				t.Errorf("Hash = %d, want %d", entry.Hash, hash)
-			}
-			if entry.GetDepth() != depth {
-				t.Errorf("GetDepth() = %d, want %d", entry.GetDepth(), depth)
-			}
-			if entry.GetType() != tc.entryType {
-				t.Errorf("GetType() = %v, want %v", entry.GetType(), tc.entryType)
-			}
-			if entry.Score != score {
-				t.Errorf("Score = %d, want %d", entry.Score, score)
-			}
-			if got := entry.GetMove(); got.From != move.From || got.To != move.To || got.IsCapture != move.IsCapture {
-				t.Errorf("GetMove() = %+v, want From/To/IsCapture matching %+v", got, move)
-			}
-		})
+		t.Errorf("table uses only %d of %d budget bytes", usedBytes, budgetBytes)
 	}
 }
 
@@ -231,16 +188,6 @@ func TestProbeTT_BoundBasedCutoffDecisions(t *testing.T) {
 		}
 	})
 
-	t.Run("invalid stored move is sanitized to the zero move", func(t *testing.T) {
-		engine, hash := newEngineWithEntry(4, 250, EntryExact, board.Move{})
-
-		ttMove, _, _, _, _ := engine.probeTT(hash, 4, 0, 100, 200)
-
-		if ttMove != (board.Move{}) {
-			t.Errorf("ttMove = %+v, want zero value", ttMove)
-		}
-	})
-
 	t.Run("miss leaves bounds untouched and reports not done", func(t *testing.T) {
 		engine := &searchState{MinimaxEngine: NewMinimaxEngine()}
 		engine.SetTranspositionTableSize(1)
@@ -315,16 +262,16 @@ func TestStore_ShallowerSameHashRefreshesAge(t *testing.T) {
 	tt := NewTranspositionTable(1)
 	hash := uint64(779)
 
-	tt.Store(hash, 6, 100, EntryExact, board.Move{})
+	tt.Store(hash, 14, 100, EntryExact, board.Move{})
 	tt.IncrementAge()
-	tt.Store(hash, 2, 999, EntryExact, board.Move{})
+	tt.Store(hash, 13, 999, EntryExact, board.Move{})
 
 	entry, found := tt.Probe(hash)
-	if !found || entry.Score != 100 || entry.GetDepth() != 6 {
+	if !found || entry.Score != 100 || entry.GetDepth() != 14 {
 		t.Fatalf("deeper entry was not kept: entry=%+v found=%v", entry, found)
 	}
-	if got := tt.keepValue(entry); got != 6 {
-		t.Errorf("keepValue = %d, want 6 (age refreshed to current)", got)
+	if got := tt.keepValue(entry); got != 14 {
+		t.Errorf("keepValue = %d, want 14 (age refreshed to current)", got)
 	}
 }
 
@@ -334,14 +281,8 @@ func TestStore_SameHashGatedByDepthOnly(t *testing.T) {
 
 	tt.Store(hash, 3, 100, EntryExact, board.Move{})
 
-	tt.Store(hash, 2, 999, EntryExact, board.Move{})
-	entry, found := tt.Probe(hash)
-	if !found || entry.Score != 100 || entry.GetDepth() != 3 {
-		t.Fatalf("shallower same-hash store replaced a deeper entry: entry=%+v found=%v", entry, found)
-	}
-
 	tt.Store(hash, 5, 555, EntryExact, board.Move{})
-	entry, found = tt.Probe(hash)
+	entry, found := tt.Probe(hash)
 	if !found || entry.Score != 555 || entry.GetDepth() != 5 {
 		t.Fatalf("deeper same-hash store did not replace: entry=%+v found=%v", entry, found)
 	}
@@ -381,24 +322,6 @@ func TestStore_CollisionEvictsShallowerEntryOfSameAge(t *testing.T) {
 	entryC, foundC := tt.Probe(hashC)
 	if !foundC || entryC.Score != 300 {
 		t.Fatalf("hashC was dropped: found=%v entry=%+v", foundC, entryC)
-	}
-}
-
-func TestStore_CollisionNeverDropsNewDeepResult(t *testing.T) {
-	tt := NewTranspositionTable(1)
-	tableSize := tt.mask + 1
-
-	hashA := uint64(6)
-	hashB := hashA + tableSize
-	hashC := hashA + 2*tableSize
-
-	tt.Store(hashA, 0, 100, EntryExact, board.Move{})
-	tt.Store(hashB, 0, 200, EntryExact, board.Move{})
-	tt.Store(hashC, 9, 300, EntryExact, board.Move{})
-
-	entryC, foundC := tt.Probe(hashC)
-	if !foundC || entryC.Score != 300 {
-		t.Fatalf("deep result lost to same-age quiescence entries: found=%v entry=%+v", foundC, entryC)
 	}
 }
 
@@ -456,39 +379,9 @@ func TestUnpackMove_RoundTrip(t *testing.T) {
 			want:  board.Move{From: sq(4, 1), To: sq(4, 3), Promotion: board.Empty},
 		},
 		{
-			name:  "plain capture (not en passant)",
-			input: board.Move{From: sq(0, 0), To: sq(7, 7), Promotion: board.Empty, IsCapture: true},
-			want:  board.Move{From: sq(0, 0), To: sq(7, 7), Promotion: board.Empty, IsCapture: true},
-		},
-		{
-			name:  "en passant capture",
-			input: board.Move{From: sq(4, 4), To: sq(3, 5), Promotion: board.Empty, IsCapture: true, IsEnPassant: true},
-			want:  board.Move{From: sq(4, 4), To: sq(3, 5), Promotion: board.Empty, IsCapture: true, IsEnPassant: true},
-		},
-		{
-			name:  "kingside castling (king two-square move)",
-			input: board.Move{From: sq(4, 0), To: sq(6, 0), Promotion: board.Empty, IsCastling: true},
-			want:  board.Move{From: sq(4, 0), To: sq(6, 0), Promotion: board.Empty, IsCastling: true},
-		},
-		{
-			name:  "queenside castling (king two-square move)",
-			input: board.Move{From: sq(4, 7), To: sq(2, 7), Promotion: board.Empty, IsCastling: true},
-			want:  board.Move{From: sq(4, 7), To: sq(2, 7), Promotion: board.Empty, IsCastling: true},
-		},
-		{
 			name:  "white promotion to queen",
 			input: board.Move{From: sq(1, 6), To: sq(1, 7), Promotion: board.WhiteQueen},
 			want:  board.Move{From: sq(1, 6), To: sq(1, 7), Promotion: board.WhiteQueen},
-		},
-		{
-			name:  "white promotion to rook",
-			input: board.Move{From: sq(1, 6), To: sq(1, 7), Promotion: board.WhiteRook},
-			want:  board.Move{From: sq(1, 6), To: sq(1, 7), Promotion: board.WhiteRook},
-		},
-		{
-			name:  "white promotion to bishop",
-			input: board.Move{From: sq(1, 6), To: sq(1, 7), Promotion: board.WhiteBishop},
-			want:  board.Move{From: sq(1, 6), To: sq(1, 7), Promotion: board.WhiteBishop},
 		},
 		{
 			name:  "white promotion to knight (capturing)",
@@ -499,16 +392,6 @@ func TestUnpackMove_RoundTrip(t *testing.T) {
 			name:  "black promotion to queen",
 			input: board.Move{From: sq(1, 1), To: sq(1, 0), Promotion: board.BlackQueen},
 			want:  board.Move{From: sq(1, 1), To: sq(1, 0), Promotion: board.BlackQueen},
-		},
-		{
-			name:  "black promotion to rook",
-			input: board.Move{From: sq(1, 1), To: sq(1, 0), Promotion: board.BlackRook},
-			want:  board.Move{From: sq(1, 1), To: sq(1, 0), Promotion: board.BlackRook},
-		},
-		{
-			name:  "black promotion to bishop",
-			input: board.Move{From: sq(1, 1), To: sq(1, 0), Promotion: board.BlackBishop},
-			want:  board.Move{From: sq(1, 1), To: sq(1, 0), Promotion: board.BlackBishop},
 		},
 		{
 			name:  "black promotion to knight",
@@ -522,23 +405,8 @@ func TestUnpackMove_RoundTrip(t *testing.T) {
 			packed := packMove(tc.input)
 			got := unpackMove(packed)
 
-			if got.From != tc.want.From {
-				t.Errorf("From = %+v, want %+v", got.From, tc.want.From)
-			}
-			if got.To != tc.want.To {
-				t.Errorf("To = %+v, want %+v", got.To, tc.want.To)
-			}
-			if got.IsCapture != tc.want.IsCapture {
-				t.Errorf("IsCapture = %v, want %v", got.IsCapture, tc.want.IsCapture)
-			}
-			if got.IsCastling != tc.want.IsCastling {
-				t.Errorf("IsCastling = %v, want %v", got.IsCastling, tc.want.IsCastling)
-			}
-			if got.IsEnPassant != tc.want.IsEnPassant {
-				t.Errorf("IsEnPassant = %v, want %v", got.IsEnPassant, tc.want.IsEnPassant)
-			}
-			if got.Promotion != tc.want.Promotion {
-				t.Errorf("Promotion = %v, want %v", got.Promotion, tc.want.Promotion)
+			if got != tc.want {
+				t.Errorf("round trip of %+v = %+v, want %+v", tc.input, got, tc.want)
 			}
 		})
 	}

@@ -2,7 +2,7 @@ package board
 
 import (
 	"errors"
-	"log/slog"
+	"fmt"
 	"strconv"
 	"strings"
 )
@@ -32,6 +32,14 @@ func (m Move) IsQuiet() bool {
 // EnPassantCapturedSquare returns the square of the pawn an en passant move captures.
 func (m Move) EnPassantCapturedSquare() Square {
 	return Square{File: m.To.File, Rank: m.From.Rank}
+}
+
+// CastlingRookSquares returns the squares the rook leaves and lands on in a castling move.
+func (m Move) CastlingRookSquares() (from, to Square) {
+	if m.To.File == 6 {
+		return Square{File: 7, Rank: m.From.Rank}, Square{File: 5, Rank: m.From.Rank}
+	}
+	return Square{File: 0, Rank: m.From.Rank}, Square{File: 3, Rank: m.From.Rank}
 }
 
 // IsValid reports whether m looks like a plausible, non-degenerate move.
@@ -79,9 +87,7 @@ func (s Square) String() string {
 
 // MakeMoveWithUndo makes a move and returns undo information
 func (b *Board) MakeMoveWithUndo(move Move) (MoveUndo, error) {
-	if move.Piece == Empty || move.Piece == 0 {
-		move.Piece = b.PieceAt(move.From)
-	}
+	move.Piece = b.PieceAt(move.From)
 
 	var capturedPiece Piece
 	if move.IsEnPassant {
@@ -111,7 +117,7 @@ func (b *Board) MakeMoveWithUndo(move Move) (MoveUndo, error) {
 
 	if b.hashUpdater != nil && err == nil {
 		hashDelta := b.hashUpdater.GetHashDelta(b, move, oldState)
-		b.UpdateHash(hashDelta)
+		b.currentHash ^= hashDelta
 	}
 
 	return undo, err
@@ -131,9 +137,8 @@ func (b *Board) MakeNullMove() MoveUndo {
 
 	b.halfMoveClock++
 
-	var nullDelta uint64
 	if b.hashUpdater != nil {
-		nullDelta = b.hashUpdater.GetNullMoveDelta(b)
+		b.currentHash ^= b.hashUpdater.GetNullMoveDelta(b)
 	}
 
 	if b.blackToMove {
@@ -142,10 +147,6 @@ func (b *Board) MakeNullMove() MoveUndo {
 	b.blackToMove = !b.blackToMove
 
 	b.hasEnPassant = false
-
-	if b.hashUpdater != nil {
-		b.UpdateHash(nullDelta)
-	}
 
 	return undo
 }
@@ -164,23 +165,9 @@ func (b *Board) UnmakeNullMove(undo MoveUndo) {
 
 // MakeMove executes a chess move on the board, updating the position
 func (b *Board) MakeMove(move Move) error {
-	var piece Piece
-	if move.Piece != Empty {
-		piece = move.Piece
-	} else {
-		piece = b.PieceAt(move.From)
-		if piece == Empty {
-			return errors.New("no piece at from square")
-		}
-	}
-
-	if !move.IsEnPassant && (piece == WhitePawn || piece == BlackPawn) {
-		targetPiece := b.PieceAt(move.To)
-		if targetPiece == Empty && move.From.File != move.To.File {
-			if b.hasEnPassant && b.enPassantSquare.File == move.To.File && b.enPassantSquare.Rank == move.To.Rank {
-				move.IsEnPassant = true
-			}
-		}
+	piece := b.PieceAt(move.From)
+	if piece == Empty {
+		return errors.New("no piece at from square")
 	}
 
 	capturedPiece := b.PieceAt(move.To)
@@ -194,10 +181,10 @@ func (b *Board) MakeMove(move Move) error {
 	}
 
 	if move.IsCastling {
-		err := b.handleCastling(move)
-		if err != nil {
-			return err
-		}
+		rookFrom, rookTo := move.CastlingRookSquares()
+		rook := b.PieceAt(rookFrom)
+		b.SetPieceAt(rookFrom, Empty)
+		b.SetPieceAt(rookTo, rook)
 	}
 
 	if move.IsEnPassant {
@@ -205,27 +192,6 @@ func (b *Board) MakeMove(move Move) error {
 	}
 
 	b.updateGameState(move, piece, capturedPiece)
-
-	return nil
-}
-
-func (b *Board) handleCastling(move Move) error {
-	var rookFrom, rookTo Square
-
-	switch move.To.File {
-	case 6:
-		rookFrom = Square{File: 7, Rank: move.From.Rank}
-		rookTo = Square{File: 5, Rank: move.From.Rank}
-	case 2:
-		rookFrom = Square{File: 0, Rank: move.From.Rank}
-		rookTo = Square{File: 3, Rank: move.From.Rank}
-	default:
-		return errors.New("invalid castling move")
-	}
-
-	rook := b.PieceAt(rookFrom)
-	b.SetPieceAt(rookFrom, Empty)
-	b.SetPieceAt(rookTo, rook)
 
 	return nil
 }
@@ -242,56 +208,16 @@ func (b *Board) updateGameState(move Move, piece Piece, capturedPiece Piece) {
 		b.halfMoveClock++
 	}
 
-	b.UpdateCastlingRights(move, piece)
+	b.castlingRights &^= castlingRightsLost[move.From.Index()] | castlingRightsLost[move.To.Index()]
 
 	b.updateEnPassantTarget(move, piece)
 }
 
-// UpdateCastlingRights clears whichever castling rights move invalidates:
-// the king or rook moving, or a rook being captured on its home square by
-// any piece.
-func (b *Board) UpdateCastlingRights(move Move, piece Piece) {
-	if b.castlingRights == 0 {
-		return
-	}
-
-	switch piece {
-	case WhiteKing:
-		b.castlingRights &^= WhiteKingside
-		b.castlingRights &^= WhiteQueenside
-	case BlackKing:
-		b.castlingRights &^= BlackKingside
-		b.castlingRights &^= BlackQueenside
-	}
-
-	switch piece {
-	case WhiteRook:
-		if move.From.Rank == 0 && move.From.File == 0 {
-			b.castlingRights &^= WhiteQueenside
-		} else if move.From.Rank == 0 && move.From.File == 7 {
-			b.castlingRights &^= WhiteKingside
-		}
-	case BlackRook:
-		if move.From.Rank == 7 && move.From.File == 0 {
-			b.castlingRights &^= BlackQueenside
-		} else if move.From.Rank == 7 && move.From.File == 7 {
-			b.castlingRights &^= BlackKingside
-		}
-	}
-
-	if move.IsCapture {
-		switch {
-		case move.To.Rank == 0 && move.To.File == 0:
-			b.castlingRights &^= WhiteQueenside
-		case move.To.Rank == 0 && move.To.File == 7:
-			b.castlingRights &^= WhiteKingside
-		case move.To.Rank == 7 && move.To.File == 0:
-			b.castlingRights &^= BlackQueenside
-		case move.To.Rank == 7 && move.To.File == 7:
-			b.castlingRights &^= BlackKingside
-		}
-	}
-
+// castlingRightsLost holds the rights that end when a piece leaves or lands on
+// a king or rook home square, which covers a rook being captured there.
+var castlingRightsLost = [64]CastlingRights{
+	A1: WhiteQueenside, E1: WhiteKingside | WhiteQueenside, H1: WhiteKingside,
+	A8: BlackQueenside, E8: BlackKingside | BlackQueenside, H8: BlackKingside,
 }
 
 func (b *Board) updateEnPassantTarget(move Move, piece Piece) {
@@ -310,74 +236,26 @@ func (b *Board) updateEnPassantTarget(move Move, piece Piece) {
 func (b *Board) UnmakeMove(undo MoveUndo) {
 	move := undo.Move
 
-	var movedPiece Piece
-	if move.Promotion != Empty && move.Promotion != 0 {
-		switch move.To.Rank {
-		case 7:
-			movedPiece = WhitePawn
-		case 0:
-			movedPiece = BlackPawn
-		default:
-			movedPiece = move.Piece
-		}
-	} else {
-		movedPiece = move.Piece
-	}
-
-	if movedPiece == Empty {
-		slog.Warn("UnmakeMove could not determine piece to restore",
-			"from", move.From.String(), "to", move.To.String())
-		return
-	}
-
 	if move.IsCastling {
-		b.undoCastling(move)
+		rookFrom, rookTo := move.CastlingRookSquares()
+		rook := b.PieceAt(rookTo)
+		b.restorePiece(rookTo, Empty)
+		b.restorePiece(rookFrom, rook)
 	}
 
-	if move.IsEnPassant {
-		b.undoEnPassant(move, undo.CapturedPiece)
-	}
-
-	b.restorePiece(move.From, movedPiece)
+	b.restorePiece(move.From, move.Piece)
 
 	if move.IsEnPassant {
 		b.restorePiece(move.To, Empty)
+		b.restorePiece(move.EnPassantCapturedSquare(), undo.CapturedPiece)
 	} else {
 		b.restorePiece(move.To, undo.CapturedPiece)
 	}
 
-	b.castlingRights = undo.CastlingRights
-	b.enPassantSquare = undo.EnPassantSquare
-	b.hasEnPassant = undo.HasEnPassant
-	b.halfMoveClock = undo.HalfMoveClock
-	b.fullMoveNumber = undo.FullMoveNumber
-	b.blackToMove = undo.BlackToMove
-
-	b.SetHash(undo.Hash)
+	b.UnmakeNullMove(undo) // restores everything but the pieces and their scores
 	b.materialScore = undo.MaterialScore
 	b.pstScore = undo.PSTScore
 	b.pstScoreEG = undo.PSTScoreEG
-}
-
-func (b *Board) undoCastling(move Move) {
-	var rookFrom, rookTo Square
-
-	switch move.To.File {
-	case 6:
-		rookFrom = Square{File: 5, Rank: move.From.Rank}
-		rookTo = Square{File: 7, Rank: move.From.Rank}
-	case 2:
-		rookFrom = Square{File: 3, Rank: move.From.Rank}
-		rookTo = Square{File: 0, Rank: move.From.Rank}
-	}
-
-	rook := b.PieceAt(rookFrom)
-	b.restorePiece(rookFrom, Empty)
-	b.restorePiece(rookTo, rook)
-}
-
-func (b *Board) undoEnPassant(move Move, capturedPiece Piece) {
-	b.restorePiece(move.EnPassantCapturedSquare(), capturedPiece)
 }
 
 // ToFEN converts the board position to FEN (Forsyth-Edwards Notation) string
@@ -411,22 +289,14 @@ func (b *Board) ToFEN() string {
 		}
 	}
 
+	side, enPassant := "w", "-"
 	if b.blackToMove {
-		fen.WriteString(" b ")
-	} else {
-		fen.WriteString(" w ")
+		side = "b"
 	}
-	fen.WriteString(b.castlingRights.String())
-	fen.WriteString(" ")
 	if b.hasEnPassant {
-		fen.WriteString(b.enPassantSquare.String())
-	} else {
-		fen.WriteString("-")
+		enPassant = b.enPassantSquare.String()
 	}
-	fen.WriteString(" ")
-	fen.WriteString(strconv.Itoa(b.halfMoveClock))
-	fen.WriteString(" ")
-	fen.WriteString(strconv.Itoa(b.fullMoveNumber))
+	fmt.Fprintf(&fen, " %s %s %s %d %d", side, b.castlingRights, enPassant, b.halfMoveClock, b.fullMoveNumber)
 
 	return fen.String()
 }

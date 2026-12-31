@@ -29,20 +29,14 @@ func runProfile(args []string) error {
 		showDetails = fs.Bool("details", false, "Show detailed search information")
 		hce         = fs.Bool("hce", false, "Use the hand-written eval instead of the built-in network")
 	)
-	if err := fs.Parse(args); err != nil {
-		return err
-	}
+	_ = fs.Parse(args)
 	if *stsFile == "" {
 		return fmt.Errorf("please specify an STS file with -file")
 	}
 
-	content, err := os.ReadFile(*stsFile)
+	positions, err := loadEPDPositions(*stsFile, 0)
 	if err != nil {
-		return fmt.Errorf("failed to read file: %w", err)
-	}
-	positions, err := epd.ParseEPDFile(string(content))
-	if err != nil {
-		return fmt.Errorf("failed to parse EPD file: %w", err)
+		return err
 	}
 
 	indices := []int{*position - 1}
@@ -140,23 +134,10 @@ func runProfile(args []string) error {
 }
 
 func evenlySpacedIndices(count, total int) []int {
-	if total <= 0 {
-		return nil
-	}
-	if count >= total {
-		indices := make([]int, total)
-		for i := range indices {
-			indices[i] = i
-		}
-		return indices
-	}
-	if count == 1 {
-		return []int{0}
-	}
-	indices := make([]int, 0, count)
-	step := float64(total-1) / float64(count-1)
-	for i := range count {
-		indices = append(indices, int(math.Round(float64(i)*step)))
+	indices := make([]int, min(count, total))
+	step := float64(total-1) / float64(max(len(indices)-1, 1))
+	for i := range indices {
+		indices[i] = int(math.Round(float64(i) * step))
 	}
 	return indices
 }

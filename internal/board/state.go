@@ -25,22 +25,16 @@ func (b *Board) BlackToMove() bool {
 	return b.blackToMove
 }
 
-// EnPassantCapturer returns the rank and pawn from which the given side could
-// capture en passant.
-func EnPassantCapturer(blackToMove bool) (rank int, pawn Piece) {
-	if blackToMove {
-		return 3, BlackPawn
-	}
-	return 4, WhitePawn
-}
-
 // HasEnPassantCapturer reports whether an en passant target is set and the side
 // to move has a pawn next to it. Hashes only include the target in that case.
 func (b *Board) HasEnPassantCapturer() bool {
 	if !b.hasEnPassant {
 		return false
 	}
-	rank, pawn := EnPassantCapturer(b.blackToMove)
+	rank, pawn := 4, WhitePawn
+	if b.blackToMove {
+		rank, pawn = 3, BlackPawn
+	}
 	file := int(b.enPassantSquare.File)
 	return (file > 0 && b.GetPiece(rank, file-1) == pawn) || (file < 7 && b.GetPiece(rank, file+1) == pawn)
 }
@@ -48,9 +42,4 @@ func (b *Board) HasEnPassantCapturer() bool {
 // SetBlackToMove sets whether Black is to move.
 func (b *Board) SetBlackToMove(black bool) {
 	b.blackToMove = black
-}
-
-// SetCastlingRights replaces the board's castling rights.
-func (b *Board) SetCastlingRights(rights CastlingRights) {
-	b.castlingRights = rights
 }

@@ -4,24 +4,16 @@ package movegen
 import "github.com/AdamGriffiths31/ChessEngine/internal/board"
 
 // GenerateAllMoves generates all legal moves for the given player.
-// Returns an empty list if board is nil.
 func GenerateAllMoves(b *board.Board, player Player) *MoveList {
 	moveList := GeneratePseudoLegalMoves(b, player)
-	if b != nil {
-		filterLegalMovesInPlace(b, &sides[player], moveList)
-	}
+	filterLegalMovesInPlace(b, &sides[player], moveList)
 	return moveList
 }
 
 // GeneratePseudoLegalMoves generates pseudo-legal moves without king safety validation.
 // Callers must verify moves don't leave their own king in check before execution.
-// Returns an empty list if board is nil.
 func GeneratePseudoLegalMoves(b *board.Board, player Player) *MoveList {
 	moveList := GetMoveList()
-	if b == nil {
-		return moveList
-	}
-
 	side := &sides[player]
 	targets := ^b.GetColorBitboard(side.color)
 
@@ -36,13 +28,8 @@ func GeneratePseudoLegalMoves(b *board.Board, player Player) *MoveList {
 }
 
 // GenerateCaptures generates pseudo-legal captures and promotions only.
-// Returns an empty list if board is nil.
 func GenerateCaptures(b *board.Board, player Player) *MoveList {
 	moveList := GetMoveList()
-	if b == nil {
-		return moveList
-	}
-
 	side := &sides[player]
 	enemyPieces := b.GetColorBitboard(side.enemy)
 	occupancy := b.AllPieces
@@ -69,7 +56,7 @@ func GenerateCaptures(b *board.Board, player Player) *MoveList {
 		queens = newBitboard
 
 		captures := board.GetQueenAttacks(fromSquare, occupancy) & enemyPieces
-		addSlidingPieceMoves(b, moveList, fromSquare, captures, enemyPieces, side.queen)
+		addStepMoves(b, moveList, fromSquare, captures, side.queen)
 	}
 
 	kings := b.GetPieceBitboard(side.king)
@@ -91,11 +78,7 @@ func CheckEvasionMask(b *board.Board, player Player) board.Bitboard {
 }
 
 // IsKingInCheck checks if the king of the given player is currently in check.
-// Returns false if board is nil or king is not found.
+// Returns false if king is not found.
 func IsKingInCheck(b *board.Board, player Player) bool {
-	if b == nil {
-		return false
-	}
-
 	return b.IsInCheck(sides[player].color)
 }

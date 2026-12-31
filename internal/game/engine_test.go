@@ -8,6 +8,19 @@ import (
 	"github.com/AdamGriffiths31/ChessEngine/internal/movegen"
 )
 
+func testMove(fromFile, fromRank, toFile, toRank int) board.Move {
+	return board.Move{
+		From:      board.NewSquare(fromFile, fromRank),
+		To:        board.NewSquare(toFile, toRank),
+		Piece:     board.Empty,
+		Promotion: board.Empty,
+	}
+}
+
+func kingStep(fromRank, toRank int) board.Move {
+	return testMove(4, fromRank, 4, toRank)
+}
+
 func TestEngineHashHistoryTracksRealMoves(t *testing.T) {
 	engine := NewEngine()
 
@@ -16,12 +29,7 @@ func TestEngineHashHistoryTracksRealMoves(t *testing.T) {
 	}
 	startHash := engine.HashHistory()[0]
 
-	move := board.Move{
-		From:      board.Square{File: 4, Rank: 1},
-		To:        board.Square{File: 4, Rank: 3},
-		Promotion: board.Empty,
-	}
-	if err := engine.MakeMove(move); err != nil {
+	if err := engine.MakeMove(testMove(4, 1, 4, 3)); err != nil {
 		t.Fatalf("MakeMove failed: %v", err)
 	}
 
@@ -41,12 +49,7 @@ func TestEngineHashHistoryTracksRealMoves(t *testing.T) {
 func TestEngineReset(t *testing.T) {
 	engine := NewEngine()
 
-	move := board.Move{
-		From:      board.Square{File: 4, Rank: 1},
-		To:        board.Square{File: 4, Rank: 3},
-		Promotion: board.Empty,
-	}
-	if err := engine.MakeMove(move); err != nil {
+	if err := engine.MakeMove(testMove(4, 1, 4, 3)); err != nil {
 		t.Fatalf("Failed to make move: %v", err)
 	}
 
@@ -68,108 +71,46 @@ func TestEngineReset(t *testing.T) {
 	}
 }
 
-func TestEngineDetectsCheckmate(t *testing.T) {
-	engine := NewEngine()
-	if err := engine.LoadFromFEN("rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq - 0 2"); err != nil {
-		t.Fatalf("failed to load FEN: %v", err)
-	}
-	queenMove := board.Move{
-		From:      board.Square{File: 3, Rank: 7},
-		To:        board.Square{File: 7, Rank: 3},
-		Promotion: board.Empty,
-	}
-	if err := engine.MakeMove(queenMove); err != nil {
-		t.Fatalf("expected legal move, got error: %v", err)
-	}
-
-	state := engine.GetState()
-	if !state.GameOver {
-		t.Fatal("expected GameOver to be true after checkmate")
-	}
-	if state.IsDraw {
-		t.Fatal("expected IsDraw to be false for a checkmate")
-	}
-	if state.Winner != movegen.Black {
-		t.Errorf("expected Black to win, got %v", state.Winner)
-	}
-}
-
-func TestEngineDetectsStalemate(t *testing.T) {
-	engine := NewEngine()
-	if err := engine.LoadFromFEN("k7/8/8/1Q6/8/8/8/7K w - - 0 1"); err != nil {
-		t.Fatalf("failed to load FEN: %v", err)
-	}
-	queenMove := board.Move{
-		From:      board.Square{File: 1, Rank: 4},
-		To:        board.Square{File: 1, Rank: 5},
-		Promotion: board.Empty,
-	}
-	if err := engine.MakeMove(queenMove); err != nil {
-		t.Fatalf("expected legal move, got error: %v", err)
-	}
-
-	state := engine.GetState()
-	if !state.GameOver {
-		t.Fatal("expected GameOver to be true after stalemate")
-	}
-	if !state.IsDraw {
-		t.Fatal("expected IsDraw to be true for a stalemate")
-	}
-}
-
-func TestEngineDetects50MoveRule(t *testing.T) {
-	engine := NewEngine()
-	if err := engine.LoadFromFEN("8/8/4k3/8/8/4K3/8/8 w - - 99 50"); err != nil {
-		t.Fatalf("failed to load FEN: %v", err)
-	}
-
-	kingMove := board.Move{
-		From:      board.Square{File: 4, Rank: 2},
-		To:        board.Square{File: 4, Rank: 3},
-		Promotion: board.Empty,
-	}
-	if err := engine.MakeMove(kingMove); err != nil {
-		t.Fatalf("expected legal move, got error: %v", err)
-	}
-
-	state := engine.GetState()
-	if !state.GameOver {
-		t.Fatal("expected GameOver to be true after the 50-move rule triggers")
-	}
-	if !state.IsDraw {
-		t.Fatal("expected IsDraw to be true for the 50-move rule")
-	}
-}
-
-func TestEngineDetectsThreefoldRepetition(t *testing.T) {
-	engine := NewEngine()
-	if err := engine.LoadFromFEN("8/8/4k3/8/8/4K3/8/8 w - - 0 1"); err != nil {
-		t.Fatalf("failed to load FEN: %v", err)
-	}
-
+func TestEngineDetectsGameOver(t *testing.T) {
 	shuffle := []board.Move{
-		{From: board.Square{File: 4, Rank: 2}, To: board.Square{File: 4, Rank: 3}, Promotion: board.Empty},
-		{From: board.Square{File: 4, Rank: 5}, To: board.Square{File: 4, Rank: 6}, Promotion: board.Empty},
-		{From: board.Square{File: 4, Rank: 3}, To: board.Square{File: 4, Rank: 2}, Promotion: board.Empty},
-		{From: board.Square{File: 4, Rank: 6}, To: board.Square{File: 4, Rank: 5}, Promotion: board.Empty},
-		{From: board.Square{File: 4, Rank: 2}, To: board.Square{File: 4, Rank: 3}, Promotion: board.Empty},
-		{From: board.Square{File: 4, Rank: 5}, To: board.Square{File: 4, Rank: 6}, Promotion: board.Empty},
-		{From: board.Square{File: 4, Rank: 3}, To: board.Square{File: 4, Rank: 2}, Promotion: board.Empty},
-		{From: board.Square{File: 4, Rank: 6}, To: board.Square{File: 4, Rank: 5}, Promotion: board.Empty},
+		kingStep(2, 3), kingStep(5, 6), kingStep(3, 2), kingStep(6, 5),
+		kingStep(2, 3), kingStep(5, 6), kingStep(3, 2), kingStep(6, 5),
+	}
+	tests := []struct {
+		name       string
+		fen        string
+		moves      []board.Move
+		wantDraw   bool
+		wantWinner movegen.Player
+	}{
+		{"checkmate", "rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq - 0 2", []board.Move{testMove(3, 7, 7, 3)}, false, movegen.Black},
+		{"stalemate", "k7/8/8/1Q6/8/8/8/7K w - - 0 1", []board.Move{testMove(1, 4, 1, 5)}, true, 0},
+		{"50-move rule", "8/8/4k3/8/8/4K3/8/8 w - - 99 50", []board.Move{kingStep(2, 3)}, true, 0},
+		{"threefold repetition", "8/8/4k3/8/8/4K3/8/8 w - - 0 1", shuffle, true, 0},
 	}
 
-	var state *State
-	for i, move := range shuffle {
-		if err := engine.MakeMove(move); err != nil {
-			t.Fatalf("move %d failed: %v", i, err)
-		}
-		state = engine.GetState()
-	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			engine := NewEngine()
+			if err := engine.LoadFromFEN(tt.fen); err != nil {
+				t.Fatalf("failed to load FEN: %v", err)
+			}
+			for i, move := range tt.moves {
+				if err := engine.MakeMove(move); err != nil {
+					t.Fatalf("move %d failed: %v", i, err)
+				}
+			}
 
-	if !state.GameOver {
-		t.Fatal("expected GameOver to be true after threefold repetition")
-	}
-	if !state.IsDraw {
-		t.Fatal("expected IsDraw to be true for threefold repetition")
+			state := engine.GetState()
+			if !state.GameOver {
+				t.Fatal("GameOver = false, want true")
+			}
+			if state.IsDraw != tt.wantDraw {
+				t.Errorf("IsDraw = %v, want %v", state.IsDraw, tt.wantDraw)
+			}
+			if state.Winner != tt.wantWinner {
+				t.Errorf("Winner = %v, want %v", state.Winner, tt.wantWinner)
+			}
+		})
 	}
 }

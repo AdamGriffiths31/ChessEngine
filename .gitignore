@@ -29,7 +29,6 @@ tools/bin/
 .gotmp/
 .gocache/
 tools/results/*.pgn
-tools/results/*.log
 tools/results/*.jsonl
 tools/engines/
 
@@ -49,9 +48,7 @@ testdata/
 *.yaml
 !/.golangci.yml
 # GitHub Actions workflows. Other YAML stays ignored.
-!.github/workflows/
 !.github/workflows/*.yml
-!.github/workflows/*.yaml
 !tools/lichess/config.yml
 
 # Coverage report output

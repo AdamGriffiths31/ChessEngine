@@ -75,10 +75,7 @@ func TestScoreLinePatterns(t *testing.T) {
 	if games == nil {
 		t.Fatal("gamesPattern did not match a fastchess Games line")
 	}
-	got, err := parseIntMatches(games)
-	if err != nil {
-		t.Fatalf("parseIntMatches(games): %v", err)
-	}
+	got := parseIntMatches(games)
 	if want := []int{16, 11, 3, 2}; !slices.Equal(got, want) {
 		t.Errorf("games = %v, want %v", got, want)
 	}
@@ -87,17 +84,8 @@ func TestScoreLinePatterns(t *testing.T) {
 	if ptnml == nil {
 		t.Fatal("pentanomialPattern did not match a fastchess Ptnml line")
 	}
-	got, err = parseIntMatches(ptnml)
-	if err != nil {
-		t.Fatalf("parseIntMatches(ptnml): %v", err)
-	}
+	got = parseIntMatches(ptnml)
 	if want := []int{0, 0, 3, 2, 3}; !slices.Equal(got, want) {
 		t.Errorf("ptnml = %v, want %v", got, want)
-	}
-}
-
-func TestParseIntMatchesRejectsOverflow(t *testing.T) {
-	if _, err := parseIntMatches([]string{"full", "99999999999999999999"}); err == nil {
-		t.Error("parseIntMatches accepted a count that overflows int")
 	}
 }

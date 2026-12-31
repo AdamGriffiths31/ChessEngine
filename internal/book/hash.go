@@ -23,8 +23,7 @@ func init() {
 	polyglotZobrist.sideKey = random64Poly[780]
 }
 
-// ZobristHash generates a Zobrist hash for a chess position
-// Compatible with Polyglot opening book format
+// ZobristHash holds the Polyglot Zobrist keys.
 type ZobristHash struct {
 	pieceKeys     [64][12]uint64
 	castleKeys    [16]uint64
@@ -38,7 +37,6 @@ func GetPolyglotHash() *ZobristHash {
 }
 
 // HashPosition generates a Zobrist hash for the given board position
-// Compatible with standard Polyglot opening book format
 func (zh *ZobristHash) HashPosition(b *board.Board) uint64 {
 	var hash uint64
 

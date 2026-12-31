@@ -14,7 +14,7 @@ lichess-bot has no game limit. `play-games.ps1` counts new files in `<lichess-bo
 
 | Setting | Value | Meaning |
 |---------|-------|---------|
-| `engine.uci_options` | `Hash: 128` | Transposition table size in MB |
+| `engine.uci_options` | `Hash: 128`, `Threads: 4` | Transposition table size in MB, and CPU cores used per search |
 | `engine.ponder` | `true` | Thinks on the opponent's time. Needs a free CPU core. Each engine log record has a `ponder` field of `hit`, `miss` or `none` |
 | `challenge.modes` | see `config.yml` | Modes accepted from incoming challenges |
 | `challenge.concurrency` | `1` | One game at a time |

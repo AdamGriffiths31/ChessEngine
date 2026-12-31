@@ -8,9 +8,6 @@ import (
 
 // FromUCI parses a UCI move on b.
 func FromUCI(uciMove string, b *board.Board) (board.Move, error) {
-	if b == nil {
-		return board.Move{}, fmt.Errorf("board cannot be nil")
-	}
 	if len(uciMove) < 4 || len(uciMove) > 5 {
 		return board.Move{}, fmt.Errorf("invalid UCI move format: %s", uciMove)
 	}

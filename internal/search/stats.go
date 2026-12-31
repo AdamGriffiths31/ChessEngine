@@ -57,6 +57,7 @@ type RootMove struct {
 // fields; MarshalJSON renders the fields tagged "-".
 type Stats struct {
 	NodesSearched      int64         `json:"nodes_searched"`
+	HelperNodes        int64         `json:"helper_nodes,omitempty"` // searched by the other threads; every other field covers the main thread only
 	Depth              int           `json:"depth"`
 	Time               time.Duration `json:"-"`
 	PrincipalVariation []board.Move  `json:"-"`
@@ -92,6 +93,10 @@ type Stats struct {
 	RazoringCutoffs  int64 `json:"razoring_cutoffs"`
 	RazoringFailed   int64 `json:"razoring_failed"`
 
+	SingularSearches   int64 `json:"singular_searches"`
+	SingularExtensions int64 `json:"singular_extensions"`
+	SingularCutoffs    int64 `json:"singular_cutoffs"`
+
 	FutilityPrunes int64 `json:"futility_prunes"`
 	LMPPrunes      int64 `json:"lmp_prunes"`
 
@@ -106,6 +111,9 @@ type Stats struct {
 	CutNodes int64 `json:"cut_nodes"`
 	AllNodes int64 `json:"all_nodes"`
 }
+
+// TotalNodes returns the nodes searched by all threads.
+func (s *Stats) TotalNodes() int64 { return s.NodesSearched + s.HelperNodes }
 
 // EBF returns the effective branching factor: the mean ratio of nodes searched
 // by one iterative-deepening iteration to nodes searched by the one before it.
@@ -133,7 +141,7 @@ func (s *Stats) EBF() float64 {
 }
 
 // Upper bounds count as all-nodes. The TT cutoff metric counts exact
-// and lower bounds only, as in the existing move logs.
+// and lower bounds only.
 func (s *Stats) recordTTCutoff(bound EntryType) {
 	switch bound {
 	case EntryExact:

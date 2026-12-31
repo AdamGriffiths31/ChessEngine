@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/AdamGriffiths31/ChessEngine/internal/board"
+	"github.com/AdamGriffiths31/ChessEngine/internal/testutil"
 )
 
 func TestProberProbe(t *testing.T) {
@@ -13,26 +14,19 @@ func TestProberProbe(t *testing.T) {
 		fen     string
 		wantHit bool
 	}{
-		{"no book file", "", startFEN, false},
-		{"opening move found", defaultBin, startFEN, true},
-		{"builtin book", Builtin, startFEN, true},
+		{"opening move found", defaultBin, board.StartFEN, true},
+		{"builtin book", Builtin, board.StartFEN, true},
 		{"past the move limit", defaultBin, "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 11", false},
 		{"position not in the book", defaultBin, "8/8/8/4k3/8/8/4K3/8 w - - 0 1", false},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			b, err := board.FromFEN(tt.fen)
-			if err != nil {
-				t.Fatal(err)
-			}
+			b := testutil.MustFromFEN(t, tt.fen)
 
 			move, ok := NewProber(tt.file).Probe(b)
 			if ok != tt.wantHit {
 				t.Fatalf("Probe hit = %v, want %v (move %+v)", ok, tt.wantHit, move)
-			}
-			if ok && move == nil {
-				t.Error("Probe reported a hit but returned a nil move")
 			}
 		})
 	}
@@ -40,10 +34,7 @@ func TestProberProbe(t *testing.T) {
 
 func TestProberLoadFailureIsGracefulAndCached(t *testing.T) {
 	p := NewProber("testdata/does-not-exist.bin")
-	b, err := board.FromFEN(startFEN)
-	if err != nil {
-		t.Fatal(err)
-	}
+	b := testutil.MustFromFEN(t, board.StartFEN)
 
 	for range 3 {
 		if move, ok := p.Probe(b); ok {

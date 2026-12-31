@@ -1,16 +1,13 @@
 package book
 
 import (
-	"fmt"
 	"testing"
 
 	"github.com/AdamGriffiths31/ChessEngine/internal/board"
+	"github.com/AdamGriffiths31/ChessEngine/internal/testutil"
 )
 
-func parseTestMove(s string) (board.Move, error) {
-	if len(s) != 4 {
-		return board.Move{}, fmt.Errorf("unsupported move %q", s)
-	}
+func parseTestMove(s string) board.Move {
 	file := func(c byte) int { return int(c - 'a') }
 	rank := func(c byte) int { return int(c - '1') }
 	return board.Move{
@@ -18,7 +15,7 @@ func parseTestMove(s string) (board.Move, error) {
 		To:        board.NewSquare(file(s[2]), rank(s[3])),
 		Promotion: board.Empty,
 		Piece:     board.Empty,
-	}, nil
+	}
 }
 
 func TestSpecificPositionHashes(t *testing.T) {
@@ -88,10 +85,7 @@ func TestSpecificPositionHashes(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			b, err := board.FromFEN(tt.fen)
-			if err != nil {
-				t.Fatalf("Failed to create position from FEN: %v", err)
-			}
+			b := testutil.MustFromFEN(t, tt.fen)
 
 			actualHash := zobrist.HashPosition(b)
 			if actualHash != tt.expectedKey {
@@ -100,18 +94,12 @@ func TestSpecificPositionHashes(t *testing.T) {
 			}
 
 			if len(tt.moves) > 0 {
-				startBoard, err := board.FromFEN("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1")
-				if err != nil {
-					t.Fatalf("Failed to create starting position: %v", err)
-				}
+				startBoard := testutil.MustFromFEN(t, board.StartFEN)
 
 				for i, moveStr := range tt.moves {
-					move, err := parseTestMove(moveStr)
-					if err != nil {
-						t.Fatalf("Failed to parse move %s at index %d: %v", moveStr, i, err)
-					}
-
-					err = startBoard.MakeMove(move)
+					move := parseTestMove(moveStr)
+					move.IsEnPassant = moveStr == "b4c3"
+					err := startBoard.MakeMove(move)
 					if err != nil {
 						t.Fatalf("Failed to make move %s at index %d: %v", moveStr, i, err)
 					}

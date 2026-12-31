@@ -1,40 +1,13 @@
 package epd
 
 import (
-	"context"
 	"testing"
-	"time"
 
 	"github.com/AdamGriffiths31/ChessEngine/internal/board"
-	"github.com/AdamGriffiths31/ChessEngine/internal/eval"
-	"github.com/AdamGriffiths31/ChessEngine/internal/movegen"
-	"github.com/AdamGriffiths31/ChessEngine/internal/search"
 )
-
-type mockEngine struct {
-	moveToReturn  board.Move
-	scoreToReturn eval.EvaluationScore
-}
-
-func (m *mockEngine) FindBestMove(_ context.Context, _ *board.Board, _ movegen.Player, _ search.Config) search.Result {
-	return search.Result{
-		BestMove: m.moveToReturn,
-		Score:    m.scoreToReturn,
-		Stats:    search.Stats{},
-	}
-}
-
-func (m *mockEngine) SetEvaluator(_ eval.Evaluator) {}
 
 func TestCalculateScore(t *testing.T) {
 	t.Parallel()
-	engine := &mockEngine{}
-	config := search.Config{
-		MaxDepth: 3,
-		MaxTime:  time.Second,
-	}
-	scorer := NewSTSScorer(engine, config, false)
-
 	tests := []struct {
 		name          string
 		bestMove      string
@@ -98,8 +71,7 @@ func TestCalculateScore(t *testing.T) {
 				MoveScores: tt.moveScores,
 			}
 
-			engine.moveToReturn = tt.engineMove
-			score := scorer.calculateScore(position, tt.engineMove, moveToString(tt.engineMove), moveToString(tt.engineMove))
+			score := calculateScore(position, tt.engineMove)
 
 			if score != tt.expectedScore {
 				t.Errorf("Expected score %d, got %d", tt.expectedScore, score)
@@ -110,13 +82,6 @@ func TestCalculateScore(t *testing.T) {
 
 func TestCastlingMoveMatches(t *testing.T) {
 	t.Parallel()
-	engine := &mockEngine{}
-	config := search.Config{
-		MaxDepth: 3,
-		MaxTime:  time.Second,
-	}
-	scorer := NewSTSScorer(engine, config, false)
-
 	tests := []struct {
 		name         string
 		expectedMove string
@@ -151,7 +116,7 @@ func TestCastlingMoveMatches(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			matches := scorer.moveMatches(tt.engineMove, tt.expectedMove)
+			matches := moveMatches(tt.engineMove, tt.expectedMove)
 			if matches != tt.shouldMatch {
 				t.Errorf("Expected moveMatches to return %v, got %v", tt.shouldMatch, matches)
 			}

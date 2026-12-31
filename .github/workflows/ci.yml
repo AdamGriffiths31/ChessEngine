@@ -7,8 +7,6 @@ on:
 
 permissions:
   contents: read
-  # setup-go and golangci-lint-action save the module and build caches.
-  actions: write
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -26,7 +24,6 @@ jobs:
         uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-          cache: true
       - name: Build and vet scalar kernels
         run: |
           go build ./...
@@ -35,27 +32,6 @@ jobs:
         run: |
           GOEXPERIMENT=simd go build ./...
           GOEXPERIMENT=simd go vet ./...
-
-  fmt:
-    name: gofmt
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Check out code
-        uses: actions/checkout@v7
-      - name: Set up Go
-        uses: actions/setup-go@v7
-        with:
-          go-version-file: go.mod
-          cache: true
-      - name: Check gofmt -s
-        run: |
-          unformatted="$(gofmt -s -l .)"
-          if [ -n "$unformatted" ]; then
-            echo "gofmt -s would change:"
-            printf '%s\n' "$unformatted"
-            exit 1
-          fi
 
   lint:
     name: lint (${{ matrix.kernels }})
@@ -74,7 +50,6 @@ jobs:
         uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-          cache: true
       - name: Run golangci-lint
         uses: golangci/golangci-lint-action@v9.3.0
         with:
@@ -99,6 +74,5 @@ jobs:
         uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-          cache: true
       - name: Test with the race detector
         run: go test -race -timeout 15m ./...

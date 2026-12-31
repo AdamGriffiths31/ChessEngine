@@ -46,9 +46,7 @@ func runSTS(args []string) error {
 	ttSize := fs.Int("ttsize", 256, "Transposition table size in MB")
 	clearTT := fs.Bool("clear-tt", true, "Clear transposition table between positions (recommended for EPD benchmarks)")
 	history := fs.String("history", "", "Append one row to this markdown file")
-	if err := fs.Parse(args); err != nil {
-		return err
-	}
+	_ = fs.Parse(args)
 
 	files, err := resolveEPDFiles(fs.Args())
 	if err != nil {
@@ -75,10 +73,7 @@ func runSTS(args []string) error {
 	fmt.Println()
 
 	engine := search.NewMinimaxEngine()
-	if *ttSize > 0 {
-		engine.SetTranspositionTableSize(*ttSize)
-		fmt.Printf("Initialized transposition table: %d MB\n", *ttSize)
-	}
+	engine.SetTranspositionTableSize(*ttSize)
 
 	searchConfig := search.Config{
 		MaxDepth: *depth,
@@ -110,31 +105,27 @@ func runSTS(args []string) error {
 		return nil
 	}
 
-	rootPath, err := os.Getwd()
-	if err != nil {
-		rootPath = "."
-	}
 	agg := bench.ComputeSTSAggregates(suite.Results, totalTime)
 	avgTime := totalTime / time.Duration(suite.PositionCount)
-	summary := bench.STSSummaryRecord{
-		Timestamp:       time.Now().Format("2006-01-02 15:04"),
-		GitCommit:       bench.GitCommit(rootPath),
-		FileDescription: stsFileDescription(files),
-		PositionCount:   suite.PositionCount,
-		TotalScore:      suite.TotalScore,
-		MaxScore:        suite.MaxScore,
-		ScorePercent:    suite.ScorePercent,
-		CorrectMoves:    agg.CorrectMoves,
-		STSRating:       bench.CalculateSTSRating(suite.ScorePercent),
-		Depth:           *depth,
-		TimeoutSeconds:  *timeout,
-		AvgTimeMS:       avgTime.Milliseconds(),
-		TotalTimeMS:     totalTime.Milliseconds(),
-		NodesPerSecond:  agg.NodesPerSec,
-		AverageDepth:    agg.AvgDepth,
-		Notes:           stsNotes(*depth, *timeout, *maxPositions, len(files)),
-	}
-	if err := appendSTSHistory(*history, bench.FormatSTSHistoryRow(summary)); err != nil {
+	row := fmt.Sprintf("| %s | %s | %s | %d | %d | %d | %.0f%% | %d | %d | %d | %ds | %v | %v | %s | %.1f | %s |",
+		time.Now().Format("2006-01-02 15:04"),
+		bench.GitCommit("."),
+		suite.SuiteName,
+		suite.PositionCount,
+		suite.TotalScore,
+		suite.MaxScore,
+		suite.ScorePercent,
+		bench.CalculateSTSRating(suite.ScorePercent),
+		agg.CorrectMoves,
+		*depth,
+		*timeout,
+		avgTime.Truncate(time.Millisecond),
+		totalTime.Round(time.Second),
+		bench.FormatNodeCount(agg.NodesPerSec),
+		agg.AvgDepth,
+		stsNotes(*depth, *timeout, *maxPositions, len(files)),
+	)
+	if err := appendSTSHistory(*history, row); err != nil {
 		return err
 	}
 	fmt.Printf("\nResults appended to %s\n", *history)
@@ -147,19 +138,15 @@ func resolveEPDFiles(args []string) ([]string, error) {
 	}
 	var files []string
 	for _, arg := range args {
-		if strings.ContainsAny(arg, "*?[") {
-			matches, err := filepath.Glob(arg)
-			if err != nil {
-				return nil, fmt.Errorf("invalid EPD glob %s: %w", arg, err)
-			}
-			if len(matches) == 0 {
-				return nil, fmt.Errorf("no EPD files matched %s", arg)
-			}
-			sort.Strings(matches)
-			files = append(files, matches...)
-			continue
+		matches, err := filepath.Glob(arg)
+		if err != nil {
+			return nil, fmt.Errorf("invalid EPD glob %s: %w", arg, err)
 		}
-		files = append(files, arg)
+		if len(matches) == 0 {
+			return nil, fmt.Errorf("no EPD files matched %s", arg)
+		}
+		sort.Strings(matches)
+		files = append(files, matches...)
 	}
 	return files, nil
 }
@@ -246,23 +233,13 @@ func displayResults(results epd.STSSuiteResult, verbose bool, totalTime time.Dur
 		fmt.Printf("-------------------------------------------------------------------------------------------\n")
 
 		for i, result := range results.Results {
-			display := ""
-			if result.Position.ID != "" {
-				display = result.Position.ID
-			}
-			if result.Position.Comment != "" {
-				if display != "" {
-					display += " | " + result.Position.Comment
-				} else {
-					display = result.Position.Comment
+			var parts []string
+			for _, label := range []string{result.Position.ID, result.Position.Comment} {
+				if label != "" {
+					parts = append(parts, label)
 				}
 			}
-
-			if display != "" {
-				display += " | FEN: " + result.Position.Board.ToFEN()
-			} else {
-				display = "FEN: " + result.Position.Board.ToFEN()
-			}
+			parts = append(parts, "FEN: "+result.Position.Board.ToFEN())
 
 			nodesStr := bench.FormatNodeCount(float64(result.Result.Stats.NodesSearched))
 
@@ -274,7 +251,7 @@ func displayResults(results epd.STSSuiteResult, verbose bool, totalTime time.Dur
 				result.TestDuration.Round(time.Millisecond),
 				nodesStr,
 				result.Result.Stats.Depth,
-				display)
+				strings.Join(parts, " | "))
 		}
 	}
 

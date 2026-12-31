@@ -30,16 +30,8 @@ func run(out string, inputs []string) (err error) {
 	if err != nil {
 		return err
 	}
-	defer func() {
-		if f == nil {
-			return
-		}
-		err = errors.Join(err, f.Close())
-	}()
-	w, err := trainingdata.NewWriter(f)
-	if err != nil {
-		return err
-	}
+	defer func() { _ = f.Close() }()
+	w := trainingdata.NewWriter(f)
 
 	var written, skipped int
 	for _, input := range inputs {
@@ -53,9 +45,7 @@ func run(out string, inputs []string) (err error) {
 	if err = w.Flush(); err != nil {
 		return err
 	}
-	err = f.Close()
-	f = nil
-	if err != nil {
+	if err = f.Close(); err != nil {
 		return err
 	}
 	fmt.Printf("wrote %d positions to %s in %s (%d lines skipped)\n",

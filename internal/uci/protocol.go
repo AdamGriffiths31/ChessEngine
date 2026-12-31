@@ -151,35 +151,11 @@ func FormatInfo(depth int, score int, nodes int64, elapsed time.Duration, pv str
 
 // ParseSetOption reads a setoption command.
 func ParseSetOption(args []string) (name, value string, err error) {
-	nameIndex := -1
-	valueIndex := -1
-
-	for i, arg := range args {
-		if arg == "name" && i+1 < len(args) {
-			nameIndex = i + 1
-		}
-		if arg == "value" && i+1 < len(args) {
-			valueIndex = i + 1
-		}
-	}
-
-	if nameIndex == -1 {
+	// The added space lets a trailing "value" match with an empty value.
+	rest, ok := strings.CutPrefix(strings.Join(args, " ")+" ", "name ")
+	if !ok || rest == "" {
 		return "", "", fmt.Errorf("setoption command missing name")
 	}
-
-	var nameParts []string
-	for i := nameIndex; i < len(args) && args[i] != "value"; i++ {
-		nameParts = append(nameParts, args[i])
-	}
-	name = strings.Join(nameParts, " ")
-
-	if valueIndex != -1 {
-		var valueParts []string
-		for i := valueIndex; i < len(args); i++ {
-			valueParts = append(valueParts, args[i])
-		}
-		value = strings.Join(valueParts, " ")
-	}
-
-	return name, value, nil
+	name, value, _ = strings.Cut(rest, " value ")
+	return strings.TrimSpace(name), strings.TrimSpace(value), nil
 }

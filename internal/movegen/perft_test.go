@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/AdamGriffiths31/ChessEngine/internal/board"
+	"github.com/AdamGriffiths31/ChessEngine/internal/testutil"
 )
 
 type perftPosition struct {
@@ -49,7 +50,7 @@ func perft(t *testing.T, b *board.Board, depth int, player Player) int64 {
 		if err != nil {
 			t.Fatalf("generated move %s%s failed to apply: %v", move.From, move.To, err)
 		}
-		nodes += perft(t, b, depth-1, opposite(player))
+		nodes += perft(t, b, depth-1, player.Opponent())
 		b.UnmakeMove(undo)
 	}
 	return nodes
@@ -68,10 +69,7 @@ func TestPerft_StandardPositions(t *testing.T) {
 
 	for _, position := range loadPerftPositions(t) {
 		t.Run(position.Name, func(t *testing.T) {
-			b, err := board.FromFEN(position.FEN)
-			if err != nil {
-				t.Fatalf("FromFEN(%q): %v", position.FEN, err)
-			}
+			b := testutil.MustFromFEN(t, position.FEN)
 			player := SideToMove(b)
 
 			for _, want := range position.Depths {

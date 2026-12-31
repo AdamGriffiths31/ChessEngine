@@ -23,25 +23,11 @@ type Engine struct {
 	hashHistory []uint64
 }
 
-func startingPosition() (*State, uint64) {
-	initialBoard, err := board.FromFEN(board.StartFEN)
-	if err != nil {
-		panic(fmt.Sprintf("failed to create starting position: %v", err))
-	}
-
-	return &State{
-		Board:    initialBoard,
-		GameOver: false,
-	}, book.GetPolyglotHash().HashPosition(initialBoard)
-}
-
 // NewEngine creates a new chess engine with starting position.
 func NewEngine() *Engine {
-	state, hash := startingPosition()
-	return &Engine{
-		state:       state,
-		hashHistory: []uint64{hash},
-	}
+	e := &Engine{}
+	e.Reset()
+	return e
 }
 
 // HashHistory returns the real-game position-hash sequence tracked
@@ -64,23 +50,15 @@ func (e *Engine) GetState() *State {
 
 // MakeMove applies a move to the game board.
 func (e *Engine) MakeMove(move board.Move) error {
-	if move.Piece == board.Empty || move.Piece == 0 {
-		move.Piece = e.state.Board.PieceAt(move.From)
-	}
-
 	err := e.state.Board.MakeMove(move)
 	if err != nil {
 		return fmt.Errorf("failed to make move %s%s: %w", move.From.String(), move.To.String(), err)
 	}
 
-	e.updateGameOverState()
-	return nil
-}
-
-func (e *Engine) updateGameOverState() {
 	hash := book.GetPolyglotHash().HashPosition(e.state.Board)
 	e.hashHistory = append(e.hashHistory, hash)
 	e.checkGameOver(hash)
+	return nil
 }
 
 func (e *Engine) checkGameOver(hash uint64) {
@@ -93,7 +71,7 @@ func (e *Engine) checkGameOver(hash uint64) {
 	case legalCount == 0:
 		e.state.GameOver = true
 		if movegen.IsKingInCheck(e.state.Board, currentPlayer) {
-			e.state.Winner = opponentOf(currentPlayer)
+			e.state.Winner = currentPlayer.Opponent()
 		} else {
 			e.state.IsDraw = true
 		}
@@ -116,23 +94,11 @@ func (e *Engine) occursThreeTimes(hash uint64) bool {
 	return count >= 3
 }
 
-func opponentOf(p movegen.Player) movegen.Player {
-	if p == movegen.White {
-		return movegen.Black
-	}
-	return movegen.White
-}
-
 // Reset returns the engine to the starting position.
 func (e *Engine) Reset() {
-	state, hash := startingPosition()
-	e.state = state
-	e.hashHistory = []uint64{hash}
-}
-
-// GetCurrentFEN returns the current position in FEN notation.
-func (e *Engine) GetCurrentFEN() string {
-	return e.state.Board.ToFEN()
+	if err := e.LoadFromFEN(board.StartFEN); err != nil {
+		panic(fmt.Sprintf("failed to create starting position: %v", err))
+	}
 }
 
 // LoadFromFEN loads a position from FEN notation.

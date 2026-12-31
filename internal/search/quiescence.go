@@ -21,7 +21,7 @@ func (m *searchState) quiescence(player movegen.Player, alpha, beta eval.Evaluat
 	}
 
 	hash := b.GetHash()
-	if entry := m.lookupTT(hash); entry != nil {
+	if entry, found := m.lookupTT(hash); found {
 		var score eval.EvaluationScore
 		var done bool
 		score, alpha, beta, done = entry.applyBounds(ply, alpha, beta)
@@ -71,11 +71,4 @@ func deltaCaptureValue(victim board.Piece) eval.EvaluationScore {
 		return 1210
 	}
 	return 0
-}
-
-func oppositePlayer(player movegen.Player) movegen.Player {
-	if player == movegen.White {
-		return movegen.Black
-	}
-	return movegen.White
 }

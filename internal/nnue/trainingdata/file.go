@@ -29,12 +29,10 @@ type Writer struct {
 }
 
 // NewWriter writes the header to w and returns a Writer for the records.
-func NewWriter(w io.Writer) (*Writer, error) {
+func NewWriter(w io.Writer) *Writer {
 	bw := bufio.NewWriterSize(w, 1<<20)
-	if _, err := bw.Write(magic[:]); err != nil {
-		return nil, err
-	}
-	return &Writer{w: bw}, nil
+	_, _ = bw.Write(magic[:]) // only fills the buffer; Flush reports write errors
+	return &Writer{w: bw}
 }
 
 // Write appends one record.

@@ -4,18 +4,15 @@ import (
 	"testing"
 
 	"github.com/AdamGriffiths31/ChessEngine/internal/board"
+	"github.com/AdamGriffiths31/ChessEngine/internal/testutil"
 )
 
 func TestRepetitionHistory_DetectsRepeatViaMakeUnmake(t *testing.T) {
-	const startFEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
-	b, err := board.FromFEN(startFEN)
-	if err != nil {
-		t.Fatalf("bad FEN: %v", err)
-	}
+	b := testutil.MustFromFEN(t, board.StartFEN)
 
 	engine := &searchState{MinimaxEngine: NewMinimaxEngine()}
 	b.SetHashUpdater(engine)
-	b.InitializeHashFromPosition(engine.zobrist.HashPosition)
+	b.SetHash(engine.zobrist.HashPosition(b))
 
 	rootHash := b.GetHash()
 	engine.seedRepetitionHistory([]uint64{rootHash})
@@ -27,11 +24,6 @@ func TestRepetitionHistory_DetectsRepeatViaMakeUnmake(t *testing.T) {
 
 	cycle := []board.Move{nb1c3, nb8c6, nc3b1, nc6b8}
 	moves := append(append([]board.Move{}, cycle...), cycle...)
-
-	wantRepeatAtPly := map[int]bool{
-		1: false, 2: false, 3: false,
-		4: true, 5: true, 6: true, 7: true, 8: true,
-	}
 
 	undos := make([]board.MoveUndo, 0, len(moves))
 	for i, mv := range moves {
@@ -46,7 +38,7 @@ func TestRepetitionHistory_DetectsRepeatViaMakeUnmake(t *testing.T) {
 		engine.addHistory(hash)
 
 		got := engine.isDrawByRepetition(hash, MaxGamePly)
-		want := wantRepeatAtPly[ply]
+		want := ply >= 4
 		if got != want {
 			t.Errorf("ply %d: isDrawByRepetition = %v, want %v", ply, got, want)
 		}

@@ -20,6 +20,14 @@ func SideToMove(b *board.Board) Player {
 	return White
 }
 
+// Opponent returns the other player.
+func (p Player) Opponent() Player {
+	if p == White {
+		return Black
+	}
+	return White
+}
+
 func (p Player) String() string {
 	if p == White {
 		return "White"

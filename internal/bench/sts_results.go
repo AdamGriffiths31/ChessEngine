@@ -11,79 +11,32 @@ import (
 	"github.com/AdamGriffiths31/ChessEngine/internal/epd"
 )
 
-// STSSummaryRecord is one STS run, rendered as a row of tools/results/sts_history.md.
-type STSSummaryRecord struct {
-	Timestamp       string // "2006-01-02 15:04"
-	GitCommit       string
-	FileDescription string
-	PositionCount   int
-	TotalScore      int
-	MaxScore        int
-	ScorePercent    float64
-	CorrectMoves    int
-	STSRating       int
-	Depth           int
-	TimeoutSeconds  int
-	AvgTimeMS       int64
-	TotalTimeMS     int64
-	NodesPerSecond  float64
-	AverageDepth    float64
-	Notes           string
-}
-
 // STSAggregates holds derived statistics computed from a set of scored STS
 // results.
 type STSAggregates struct {
 	CorrectMoves int
 	TotalNodes   int64
-	TotalDepth   int
 	AvgDepth     float64
 	NodesPerSec  float64
 }
 
 // ComputeSTSAggregates derives per-run aggregates from a set of scored
-// results and the wall-clock time the run took.
+// results (at least one) and the wall-clock time the run took.
 func ComputeSTSAggregates(results []epd.STSResult, totalTime time.Duration) STSAggregates {
 	var agg STSAggregates
+	totalDepth := 0
 	for _, r := range results {
 		if r.Score == 10 {
 			agg.CorrectMoves++
 		}
 		agg.TotalNodes += r.Result.Stats.NodesSearched
-		agg.TotalDepth += r.Result.Stats.Depth
+		totalDepth += r.Result.Stats.Depth
 	}
-	if len(results) > 0 {
-		agg.AvgDepth = float64(agg.TotalDepth) / float64(len(results))
-	}
+	agg.AvgDepth = float64(totalDepth) / float64(len(results))
 	if totalTime > 0 {
 		agg.NodesPerSec = float64(agg.TotalNodes) / totalTime.Seconds()
 	}
 	return agg
-}
-
-// FormatSTSHistoryRow renders one STS history markdown row.
-func FormatSTSHistoryRow(s STSSummaryRecord) string {
-	avgTime := (time.Duration(s.AvgTimeMS) * time.Millisecond).Round(time.Millisecond)
-	totalTime := (time.Duration(s.TotalTimeMS) * time.Millisecond).Round(time.Second)
-
-	return fmt.Sprintf("| %s | %s | %s | %d | %d | %d | %.0f%% | %d | %d | %d | %ds | %v | %v | %s | %.1f | %s |",
-		s.Timestamp,
-		s.GitCommit,
-		s.FileDescription,
-		s.PositionCount,
-		s.TotalScore,
-		s.MaxScore,
-		s.ScorePercent,
-		s.STSRating,
-		s.CorrectMoves,
-		s.Depth,
-		s.TimeoutSeconds,
-		avgTime,
-		totalTime,
-		FormatNodeCount(s.NodesPerSecond),
-		s.AverageDepth,
-		s.Notes,
-	)
 }
 
 // FormatNodeCount renders a node count with a K or M suffix.

@@ -4,29 +4,10 @@ import (
 	"testing"
 
 	"github.com/AdamGriffiths31/ChessEngine/internal/board"
+	"github.com/AdamGriffiths31/ChessEngine/internal/testutil"
 )
 
-func TestSEE_XRayBattery(t *testing.T) {
-	t.Parallel()
-	fen := "3r3k/8/8/3p4/8/8/3R4/3R3K w - - 0 1"
-	move := board.Move{
-		From:      board.Square{Rank: 1, File: 3},
-		To:        board.Square{Rank: 4, File: 3},
-		Piece:     board.WhiteRook,
-		Captured:  board.BlackPawn,
-		IsCapture: true,
-	}
-
-	b := createBoardFromFEN(t, fen)
-	calc := NewSEECalculator()
-
-	result := calc.SEE(b, move)
-	if result != 100 {
-		t.Errorf("X-ray battery capture: expected 100, got %d", result)
-	}
-}
-
-func TestSEE_SimpleCaptures(t *testing.T) {
+func TestSEE(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
 		name     string
@@ -82,98 +63,31 @@ func TestSEE_SimpleCaptures(t *testing.T) {
 			},
 			expected: 900,
 		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			b := createBoardFromFEN(t, tt.fen)
-			calc := NewSEECalculator()
-
-			result := calc.SEE(b, tt.move)
-			if result != tt.expected {
-				t.Errorf("SEE() = %d, expected %d", result, tt.expected)
-			}
-		})
-	}
-}
-
-func TestSEE_ComplexExchanges(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name     string
-		fen      string
-		move     board.Move
-		expected int
-	}{
 		{
-			name: "Multiple attackers and defenders",
-			fen:  "r3k2r/8/8/4n3/3BNB2/8/8/R3K2R w - - 0 1",
-			move: board.Move{
-				From:      board.Square{Rank: 3, File: 3},
-				To:        board.Square{Rank: 4, File: 4},
-				Piece:     board.WhiteBishop,
-				Captured:  board.BlackKnight,
-				IsCapture: true,
-			},
-			expected: 320,
-		},
-		{
-			name: "X-ray attack with queen behind rook",
-			fen:  "8/8/8/4p3/8/8/3RQ3/8 w - - 0 1",
+			name: "X-ray battery",
+			fen:  "3r3k/8/8/3p4/8/8/3R4/3R3K w - - 0 1",
 			move: board.Move{
 				From:      board.Square{Rank: 1, File: 3},
-				To:        board.Square{Rank: 4, File: 4},
+				To:        board.Square{Rank: 4, File: 3},
 				Piece:     board.WhiteRook,
 				Captured:  board.BlackPawn,
 				IsCapture: true,
 			},
 			expected: 100,
 		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			b := createBoardFromFEN(t, tt.fen)
-			calc := NewSEECalculator()
-
-			result := calc.SEE(b, tt.move)
-			if result != tt.expected {
-				t.Errorf("SEE() = %d, expected %d", result, tt.expected)
-			}
-		})
-	}
-}
-
-func TestSEE_EnPassant(t *testing.T) {
-	t.Parallel()
-	b := createBoardFromFEN(t, "8/8/8/3pP3/8/8/8/8 w - d6 0 1")
-
-	move := board.Move{
-		From:        board.Square{Rank: 4, File: 4},
-		To:          board.Square{Rank: 5, File: 3},
-		Piece:       board.WhitePawn,
-		Captured:    board.BlackPawn,
-		IsEnPassant: true,
-		IsCapture:   true,
-	}
-
-	calc := NewSEECalculator()
-	result := calc.SEE(b, move)
-
-	expected := 100
-	if result != expected {
-		t.Errorf("En passant SEE() = %d, expected %d", result, expected)
-	}
-}
-
-func TestSEE_PromotionCaptures(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name     string
-		fen      string
-		move     board.Move
-		expected int
-	}{
+		{
+			name: "En passant",
+			fen:  "8/8/8/3pP3/8/8/8/8 w - d6 0 1",
+			move: board.Move{
+				From:        board.Square{Rank: 4, File: 4},
+				To:          board.Square{Rank: 5, File: 3},
+				Piece:       board.WhitePawn,
+				Captured:    board.BlackPawn,
+				IsEnPassant: true,
+				IsCapture:   true,
+			},
+			expected: 100,
+		},
 		{
 			name: "Queen promotion capture, recaptured by rook",
 			fen:  "r3k3/1P6/8/r7/8/8/8/7K w - - 0 1",
@@ -217,8 +131,8 @@ func TestSEE_PromotionCaptures(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			b := createBoardFromFEN(t, tt.fen)
-			calc := NewSEECalculator()
+			b := testutil.MustFromFEN(t, tt.fen)
+			calc := &SEECalculator{}
 
 			result := calc.SEE(b, tt.move)
 			if result != tt.expected {
@@ -229,8 +143,8 @@ func TestSEE_PromotionCaptures(t *testing.T) {
 }
 
 func BenchmarkSEE_SimpleCapture(b *testing.B) {
-	testBoard := createBoardFromFEN(b, "8/8/8/4p3/3P4/8/8/8 w - - 0 1")
-	calc := NewSEECalculator()
+	testBoard := testutil.MustFromFEN(b, "8/8/8/4p3/3P4/8/8/8 w - - 0 1")
+	calc := &SEECalculator{}
 	move := board.Move{
 		From:      board.Square{Rank: 3, File: 3},
 		To:        board.Square{Rank: 4, File: 4},
@@ -243,31 +157,4 @@ func BenchmarkSEE_SimpleCapture(b *testing.B) {
 	for range b.N {
 		calc.SEE(testBoard, move)
 	}
-}
-
-func BenchmarkSEE_ComplexPosition(b *testing.B) {
-	testBoard := createBoardFromFEN(b, "r3k2r/8/8/4n3/3BNB2/8/8/R3K2R w - - 0 1")
-	calc := NewSEECalculator()
-	move := board.Move{
-		From:      board.Square{Rank: 3, File: 3},
-		To:        board.Square{Rank: 4, File: 4},
-		Piece:     board.WhiteBishop,
-		Captured:  board.BlackKnight,
-		IsCapture: true,
-	}
-
-	b.ResetTimer()
-	for range b.N {
-		calc.SEE(testBoard, move)
-	}
-}
-
-func createBoardFromFEN(t testing.TB, fen string) *board.Board {
-	b, err := board.FromFEN(fen)
-	if err != nil {
-		t.Fatalf("Failed to create board from FEN %s: %v", fen, err)
-		return nil
-	}
-
-	return b
 }

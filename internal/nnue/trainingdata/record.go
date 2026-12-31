@@ -152,7 +152,6 @@ func (r *Record) Board() *board.Board {
 		b.SetPiece(square/8, square%8, pieces[r.piece(k)])
 	}
 	b.SetBlackToMove(r.BlackToMove())
-	b.SetCastlingRights(0)
 	return b
 }
 

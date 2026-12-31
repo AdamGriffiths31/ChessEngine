@@ -33,9 +33,7 @@ func runMates(args []string) error {
 	concurrency := fs.Int("concurrency", 1, "positions searched in parallel, one engine each")
 	ttSize := fs.Int("ttsize", 16, "transposition table size per engine in MB")
 	verbose := fs.Bool("verbose", false, "print every position that is not a best mate")
-	if err := fs.Parse(args); err != nil {
-		return err
-	}
+	_ = fs.Parse(args)
 
 	f, err := os.Open(*file)
 	if err != nil {
@@ -61,16 +59,14 @@ func runMates(args []string) error {
 	jobs := make(chan int)
 	var wg sync.WaitGroup
 	for range *concurrency {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			engine := search.NewMinimaxEngine()
 			engine.SetTranspositionTableSize(*ttSize)
 			config := search.Config{MaxDepth: uci.DefaultMaxDepth, MaxTime: *moveTime}
 			for i := range jobs {
 				results[i] = searchMate(engine, positions[i], config)
 			}
-		}()
+		})
 	}
 	for i := range positions {
 		jobs <- i

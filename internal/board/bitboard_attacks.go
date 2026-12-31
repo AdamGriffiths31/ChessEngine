@@ -20,10 +20,6 @@ func (b *Board) GetAttackersToSquare(square int, color BitboardColor) Bitboard {
 // attack the square, computing sliding attacks against the supplied occupancy instead of the
 // board's current occupancy.
 func (b *Board) GetAttackersToSquareWithOccupancy(square int, color BitboardColor, occupancy Bitboard) Bitboard {
-	if square < 0 || square > 63 {
-		return 0
-	}
-
 	p := b.colorBitboards(color)
 	return GetPawnAttacks(square, OppositeBitboardColor(color))&p[WhitePawnIndex] |
 		GetKnightAttacks(square)&p[WhiteKnightIndex] |

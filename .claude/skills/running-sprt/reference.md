@@ -9,7 +9,7 @@ Run `GOEXPERIMENT=simd go run ./cmd/bench sprt -h` for the full list.
 | `-tc` | `10+0.1` | `seconds+increment`. `1+0.05` is the fast setting; use `10+0.1` for a production-representative result |
 | `-games` | `4000` | Cap on total games, played as `games/2` opening pairs. SPRT can stop earlier if a bound is crossed |
 | `-concurrency` | `1` | Games in parallel. 500 games at `1+0.05` take about 55 minutes at 1 and 7-10 minutes at 8 |
-| `-base-options`, `-dev-options` | none | Comma-separated UCI options such as `Hash=64`. Our engine has no `Threads` option |
+| `-base-options`, `-dev-options` | none | Comma-separated UCI options such as `Hash=64,Threads=4`. Keep `-concurrency` times threads within the physical cores |
 | `-elo0`, `-elo1` | `0`, `2` | Bounds in normalized Elo. `[0, 2]` or `[0, 5]` for a gainer, `[-2, 0]` to show a refactor is not a regression. The skill example uses `[0, 5]` |
 | `-alpha`, `-beta` | `0.05` | Error rates |
 | `-openings` | `testdata/8moves_v3.epd` | 34,700 balanced 8-move positions, picked at random |

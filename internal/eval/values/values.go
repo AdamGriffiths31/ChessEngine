@@ -30,19 +30,9 @@ func GetPieceValue(piece byte) int {
 	}
 }
 
-// GetPositionalBonus returns the middlegame PST bonus for a piece at a given position
-func GetPositionalBonus(piece byte, rank, file int) int {
-	return positionalBonus(piece, rank, file, false)
-}
-
-// GetPositionalBonusEndgame returns the endgame PST bonus for a piece at a given position.
-// For pieces whose tables do not differ by phase this matches the middlegame value.
-func GetPositionalBonusEndgame(piece byte, rank, file int) int {
-	return positionalBonus(piece, rank, file, true)
-}
-
-func positionalBonus(piece byte, rank, file int, endgame bool) int {
-	square := rank*8 + file
+// PositionalBonus returns the middlegame or endgame PST bonus for a piece on a square.
+// Only pawns and kings have different tables per phase.
+func PositionalBonus(piece byte, square int, endgame bool) int {
 	flipped := square ^ 56
 
 	switch piece {

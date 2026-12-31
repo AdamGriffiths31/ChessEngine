@@ -11,14 +11,8 @@ import (
 // opening book; past this point it always searches instead.
 const BookMoveLimit = 10
 
-var (
-	// ErrPositionNotFound means the position has no entry in the book.
-	ErrPositionNotFound = errors.New("position not found in opening book")
-	// ErrInvalidBookFile means the file is not a valid, hash-sorted Polyglot book.
-	ErrInvalidBookFile = errors.New("invalid opening book file format")
-	// ErrBookNotLoaded means a lookup was attempted before a book was loaded.
-	ErrBookNotLoaded = errors.New("opening book not loaded")
-)
+// ErrInvalidBookFile means the file is not a valid, hash-sorted Polyglot book.
+var ErrInvalidBookFile = errors.New("invalid opening book file format")
 
 // Move represents a move from an opening book with associated metadata
 type Move struct {

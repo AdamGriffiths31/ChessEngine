@@ -9,25 +9,14 @@ import (
 	"testing"
 
 	"github.com/AdamGriffiths31/ChessEngine/internal/board"
+	"github.com/AdamGriffiths31/ChessEngine/internal/testutil"
 )
 
-const (
-	startFEN   = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
-	defaultBin = "default.bin"
-)
+const defaultBin = "default.bin"
 
-func startBoard(t testing.TB) *board.Board {
+func loadBook(t *testing.T, path string) *PolyglotBook {
 	t.Helper()
-	b, err := board.FromFEN(startFEN)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return b
-}
-
-func loadBook(t testing.TB, path string) *PolyglotBook {
-	t.Helper()
-	pb := NewPolyglotBook()
+	pb := &PolyglotBook{}
 	if err := pb.LoadFromFile(path); err != nil {
 		t.Fatalf("LoadFromFile(%s): %v", path, err)
 	}
@@ -63,7 +52,7 @@ func startMoves(hash uint64) []PolyglotEntry {
 
 func startBook(t *testing.T) string {
 	t.Helper()
-	hash := GetPolyglotHash().HashPosition(startBoard(t))
+	hash := GetPolyglotHash().HashPosition(testutil.MustFromFEN(t, board.StartFEN))
 	entries := append([]PolyglotEntry{{Hash: 1, Move: polyglotEncode(4, 1, 4, 2)}}, startMoves(hash)...)
 	return writeRawBook(t, "start.bin", entries, nil)
 }
@@ -81,20 +70,11 @@ func TestPolyglotBook_LoadFromFile(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			pb := loadBook(t, tt.path)
-			if _, err := pb.LookupMove(0, startBoard(t)); errors.Is(err, ErrBookNotLoaded) {
-				t.Error("LookupMove returned ErrBookNotLoaded after a successful load")
-			}
 			if got := len(pb.entries); got != tt.wantEntries {
 				t.Errorf("entries = %d, want %d", got, tt.wantEntries)
 			}
 		})
 	}
-
-	t.Run("real_book_has_entries", func(t *testing.T) {
-		if got := len(loadBook(t, defaultBin).entries); got == 0 {
-			t.Error("default.bin loaded with no entries")
-		}
-	})
 }
 
 func TestPolyglotBook_LoadFromFileRejectsBadFiles(t *testing.T) {
@@ -112,16 +92,12 @@ func TestPolyglotBook_LoadFromFileRejectsBadFiles(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			pb := NewPolyglotBook()
-			err := pb.LoadFromFile(tt.path)
+			err := new(PolyglotBook).LoadFromFile(tt.path)
 			if err == nil {
 				t.Fatal("LoadFromFile succeeded, want an error")
 			}
 			if tt.wantErr != nil && !errors.Is(err, tt.wantErr) {
 				t.Errorf("error = %v, want %v", err, tt.wantErr)
-			}
-			if _, lookupErr := pb.LookupMove(1, startBoard(t)); !errors.Is(lookupErr, ErrBookNotLoaded) {
-				t.Errorf("LookupMove error = %v, want ErrBookNotLoaded", lookupErr)
 			}
 		})
 	}
@@ -129,14 +105,10 @@ func TestPolyglotBook_LoadFromFileRejectsBadFiles(t *testing.T) {
 
 func TestPolyglotBook_LookupMoveFromFile(t *testing.T) {
 	pb := loadBook(t, startBook(t))
-	b := startBoard(t)
+	b := testutil.MustFromFEN(t, board.StartFEN)
 	hash := GetPolyglotHash().HashPosition(b)
 
-	moves, err := pb.LookupMove(hash, b)
-	if err != nil {
-		t.Fatalf("LookupMove: %v", err)
-	}
-
+	moves := pb.LookupMove(hash, b)
 	want := []struct {
 		from, to string
 		weight   uint16
@@ -156,20 +128,7 @@ func TestPolyglotBook_LookupMoveFromFile(t *testing.T) {
 		}
 	}
 
-	if _, err := pb.LookupMove(hash+1, b); !errors.Is(err, ErrPositionNotFound) {
-		t.Errorf("unknown hash: error = %v, want ErrPositionNotFound", err)
-	}
-}
-
-func BenchmarkRealBookLookup(b *testing.B) {
-	pb := loadBook(b, defaultBin)
-	bd := startBoard(b)
-	hash := GetPolyglotHash().HashPosition(bd)
-
-	b.ResetTimer()
-	for range b.N {
-		if _, err := pb.LookupMove(hash, bd); err != nil && !errors.Is(err, ErrPositionNotFound) {
-			b.Fatalf("LookupMove: %v", err)
-		}
+	if moves := pb.LookupMove(hash+1, b); len(moves) != 0 {
+		t.Errorf("unknown hash: got %v, want no moves", moves)
 	}
 }

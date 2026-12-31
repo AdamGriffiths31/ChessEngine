@@ -34,13 +34,7 @@ var promotionPieces = [PromotionQueen + 1][2]board.Piece{
 
 // PolyglotBook reads a Polyglot binary opening book
 type PolyglotBook struct {
-	entries  []PolyglotEntry
-	isLoaded bool
-}
-
-// NewPolyglotBook creates a new Polyglot opening book
-func NewPolyglotBook() *PolyglotBook {
-	return &PolyglotBook{}
+	entries []PolyglotEntry
 }
 
 // LoadFromFile loads a Polyglot opening book from a binary file
@@ -74,17 +68,11 @@ func (pb *PolyglotBook) load(data []byte) error {
 	}
 
 	pb.entries = entries
-	pb.isLoaded = true
-
 	return nil
 }
 
 // LookupMove finds book moves for the given position hash
-func (pb *PolyglotBook) LookupMove(hash uint64, b *board.Board) ([]Move, error) {
-	if !pb.isLoaded {
-		return nil, ErrBookNotLoaded
-	}
-
+func (pb *PolyglotBook) LookupMove(hash uint64, b *board.Board) []Move {
 	startIdx := sort.Search(len(pb.entries), func(i int) bool {
 		return pb.entries[i].Hash >= hash
 	})
@@ -101,13 +89,11 @@ func (pb *PolyglotBook) LookupMove(hash uint64, b *board.Board) ([]Move, error) 
 		bookMoves = append(bookMoves, Move{Move: move, Weight: entry.Weight})
 	}
 
-	if len(bookMoves) == 0 {
-		return nil, ErrPositionNotFound
-	}
-
-	return bookMoves, nil
+	return bookMoves
 }
 
+// decodeMove sets only From, To and Promotion: a book move is printed as UCI
+// text, never played on a board.
 func (pb *PolyglotBook) decodeMove(encoded uint16, b *board.Board) (board.Move, error) {
 	toSquare := int(encoded & squareMask)
 	fromSquare := int(encoded >> FromSquareShift & squareMask)
@@ -123,33 +109,21 @@ func (pb *PolyglotBook) decodeMove(encoded uint16, b *board.Board) (board.Move, 
 
 	// Polyglot encodes castling as the king moving to its OWN rook's square
 	// (e.g. White kingside is e1-h1, not e1-g1). Detect that pattern and
-	// remap it to the king's actual destination with IsCastling set, so
-	// board.Board.MakeMove executes a real castle instead of treating it
-	// as the king capturing its own rook.
-	isCastling := false
+	// remap it to the king's actual destination, which is what UCI expects.
 	if (movingPiece == board.WhiteKing || movingPiece == board.BlackKing) && fromFile == 4 &&
 		fromRank == toRank && (fromRank == 0 || fromRank == 7) {
 		switch toFile {
 		case 7:
-			toFile, isCastling = 6, true
+			toFile = 6
 		case 0:
-			toFile, isCastling = 2, true
+			toFile = 2
 		}
 	}
 
-	capturedPiece := b.GetPiece(toRank, toFile)
-	if isCastling {
-		capturedPiece = board.Empty
-	}
-
 	move := board.Move{
-		From:       board.NewSquare(fromFile, fromRank),
-		To:         board.NewSquare(toFile, toRank),
-		Piece:      movingPiece,
-		Captured:   capturedPiece,
-		IsCapture:  capturedPiece != board.Empty,
-		IsCastling: isCastling,
-		Promotion:  board.Empty,
+		From:      board.NewSquare(fromFile, fromRank),
+		To:        board.NewSquare(toFile, toRank),
+		Promotion: board.Empty,
 	}
 
 	if promotionPiece > PromotionQueen {

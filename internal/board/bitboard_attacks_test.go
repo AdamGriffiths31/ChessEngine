@@ -13,27 +13,27 @@ func TestIsSquareAttackedByColor(t *testing.T) {
 	board.SetPiece(0, 4, WhiteKing)
 
 	tests := []struct {
-		square string
+		square int
 		reason string
 	}{
-		{"c3", "pawn on b2"},
-		{"a3", "pawn on b2"},
-		{"b1", "knight on c3"},
-		{"d5", "knight on c3"},
-		{"a2", "rook on a1"},
-		{"c1", "rook on a1"},
-		{"a8", "rook on a1"},
-		{"f2", "bishop on d4"},
-		{"c5", "bishop on d4"},
-		{"e6", "queen on e5"},
-		{"a5", "queen on e5"},
-		{"h8", "queen on e5"},
-		{"d1", "king on e1"},
-		{"f1", "king on e1"},
+		{C3, "pawn on b2"},
+		{A3, "pawn on b2"},
+		{B1, "knight on c3"},
+		{D5, "knight on c3"},
+		{A2, "rook on a1"},
+		{C1, "rook on a1"},
+		{A8, "rook on a1"},
+		{F2, "bishop on d4"},
+		{C5, "bishop on d4"},
+		{E6, "queen on e5"},
+		{A5, "queen on e5"},
+		{H8, "queen on e5"},
+		{D1, "king on e1"},
+		{F1, "king on e1"},
 	}
 	for _, tt := range tests {
-		if !board.IsSquareAttackedByColor(StringToSquare(tt.square), BitboardWhite) {
-			t.Errorf("%s should be attacked by White (%s)", tt.square, tt.reason)
+		if !board.IsSquareAttackedByColor(tt.square, BitboardWhite) {
+			t.Errorf("%s should be attacked by White (%s)", SquareToString(tt.square), tt.reason)
 		}
 	}
 }
@@ -44,14 +44,14 @@ func TestSlidingPieceAttacksWithBlockers(t *testing.T) {
 	board.SetPiece(0, 0, WhiteRook)
 	board.SetPiece(0, 3, BlackPawn)
 
-	for _, square := range []string{"b1", "c1", "d1"} {
-		if !board.IsSquareAttackedByColor(StringToSquare(square), BitboardWhite) {
-			t.Errorf("rook on a1 should attack %s", square)
+	for _, square := range []int{B1, C1, D1} {
+		if !board.IsSquareAttackedByColor(square, BitboardWhite) {
+			t.Errorf("rook on a1 should attack %s", SquareToString(square))
 		}
 	}
-	for _, square := range []string{"e1", "f1", "g1", "h1"} {
-		if board.IsSquareAttackedByColor(StringToSquare(square), BitboardWhite) {
-			t.Errorf("rook on a1 should not attack %s (beyond the blocker)", square)
+	for _, square := range []int{E1, F1, G1, H1} {
+		if board.IsSquareAttackedByColor(square, BitboardWhite) {
+			t.Errorf("rook on a1 should not attack %s (beyond the blocker)", SquareToString(square))
 		}
 	}
 }
@@ -64,8 +64,8 @@ func TestGetAttackersToSquare(t *testing.T) {
 	board.SetPiece(3, 0, WhiteRook)
 	board.SetPiece(1, 1, WhiteBishop)
 
-	got := board.GetAttackersToSquare(StringToSquare("e4"), BitboardWhite)
-	want := bitboardOf(StringToSquare("d3"), StringToSquare("c3"), StringToSquare("a4"))
+	got := board.GetAttackersToSquare(E4, BitboardWhite)
+	want := bitboardOf(D3, C3, A4)
 	if got != want {
 		t.Errorf("attackers of e4 = %v, want %v", got.BitList(), want.BitList())
 	}
@@ -113,10 +113,10 @@ func benchBoard(b *testing.B) *Board {
 }
 
 func BenchmarkIsSquareAttackedByColor(b *testing.B) {
-	board, square := benchBoard(b), StringToSquare("e4")
+	board := benchBoard(b)
 	b.ResetTimer()
 	for range b.N {
-		_ = board.IsSquareAttackedByColor(square, BitboardWhite)
+		_ = board.IsSquareAttackedByColor(E4, BitboardWhite)
 	}
 }
 

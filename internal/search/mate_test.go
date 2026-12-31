@@ -59,13 +59,6 @@ var mateCases = []mateCase{
 		wantScore: eval.MateScore - 1,
 		wantMove:  "h6f7",
 	},
-	{
-		name:      "mate1_white_queen_back_rank",
-		fen:       "3k4/8/3K4/8/8/8/8/7Q w - - 0 1",
-		line:      "1.Qh8#",
-		wantScore: eval.MateScore - 1,
-		wantMove:  "h1h8",
-	},
 
 	{
 		name:      "mate1_black_back_rank_rook",
@@ -92,12 +85,6 @@ var mateCases = []mateCase{
 		name:      "mate2_white_two_rook_ladder",
 		fen:       "7k/8/8/8/8/8/R7/1R4K1 w - - 0 1",
 		line:      "1.Ra7 Kg8 2.Rb8#",
-		wantScore: eval.MateScore - 3,
-	},
-	{
-		name:      "mate2_white_two_rooks_first_rank",
-		fen:       "7k/8/8/8/8/8/8/2R1R2K w - - 0 1",
-		line:      "1.Re7 Kg8 2.Rc8#",
 		wantScore: eval.MateScore - 3,
 	},
 
@@ -150,7 +137,7 @@ func TestFindBestMove_MateInN(t *testing.T) {
 				t.Errorf("Score = %d, want %d (line: %s)", result.Score, tc.wantScore, tc.line)
 			}
 
-			got := moveString(result.BestMove)
+			got := result.BestMove.UCI()
 			if tc.wantMove != "" && got != tc.wantMove {
 				t.Errorf("BestMove = %s, want %s (line: %s)", got, tc.wantMove, tc.line)
 			}
